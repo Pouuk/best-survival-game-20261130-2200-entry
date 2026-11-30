@@ -4,6 +4,8 @@
 // so the danger stays on screen.
 import { VIEW_HEIGHT, VIEW_WIDTH, WORLD_HEIGHT, WORLD_WIDTH } from './config.js';
 import { darkness, isNight, phaseOf } from './daynight.js';
+import { drawLowHealthVignette, drawThreatArrows } from './feedback.js';
+import { drawWetSheen } from './weather.js';
 
 function hash2(x, y) {
   let h = (x * 374761393 + y * 668265263) | 0;
@@ -282,62 +284,96 @@ export function createRenderer(canvas) {
     }
   }
 
+  function drawTrap(cam, state, t) {
+    const x = t.x - cam.x;
+    const y = t.y - cam.y;
+    // A ring of sharpened stakes, half-buried in the dirt.
+    ctx.fillStyle = '#6b4a2f';
+    ctx.beginPath();
+    ctx.ellipse(x, y + 4, 20, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#d7c9a8';
+    for (let i = 0; i < 5; i += 1) {
+      const a = (i / 5) * Math.PI * 2 + 0.4;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(a) * 16, y + Math.sin(a) * 9);
+      ctx.lineTo(x + Math.cos(a + 0.3) * 16, y + Math.sin(a + 0.3) * 9);
+      ctx.lineTo(x + Math.cos(a + 0.15) * 5, y + Math.sin(a + 0.15) * 3 - 14);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
   function drawWolf(cam, state, wolf) {
     const x = wolf.x - cam.x;
     const y = wolf.y - cam.y;
+    const scale = wolf.alpha ? 1.45 : 1;
     const flash = wolf.flash > 0;
     // A shade-wolf is dark, but moonlight rims it so the silhouette reads.
-    ctx.fillStyle = flash ? '#5a3a3a' : '#3a3a48';
-    ctx.strokeStyle = 'rgba(170,180,210,0.45)';
+    // The alpha is bigger still, its fur near-black, its eyes ember.
+    ctx.fillStyle = flash ? '#5a3a3a' : wolf.alpha ? '#241d26' : '#3a3a48';
+    ctx.strokeStyle = wolf.alpha ? 'rgba(255,122,48,0.5)' : 'rgba(170,180,210,0.45)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.ellipse(x, y, 22, 13, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y, 22 * scale, 13 * scale, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     // Head toward the player.
     const dx = state.player.x - wolf.x;
     const dy = state.player.y - wolf.y;
     const d = Math.hypot(dx, dy) || 1;
-    const hx = x + (dx / d) * 20;
-    const hy = y + (dy / d) * 10;
+    const hx = x + (dx / d) * 20 * scale;
+    const hy = y + (dy / d) * 10 * scale;
     ctx.beginPath();
-    ctx.arc(hx, hy, 10, 0, Math.PI * 2);
+    ctx.arc(hx, hy, 10 * scale, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     // Ears.
     ctx.beginPath();
-    ctx.moveTo(hx - 7, hy - 6);
-    ctx.lineTo(hx - 4, hy - 14);
-    ctx.lineTo(hx - 1, hy - 6);
-    ctx.moveTo(hx + 7, hy - 6);
-    ctx.lineTo(hx + 4, hy - 14);
-    ctx.lineTo(hx + 1, hy - 6);
+    ctx.moveTo(hx - 7 * scale, hy - 6 * scale);
+    ctx.lineTo(hx - 4 * scale, hy - 14 * scale);
+    ctx.lineTo(hx - 1 * scale, hy - 6 * scale);
+    ctx.moveTo(hx + 7 * scale, hy - 6 * scale);
+    ctx.lineTo(hx + 4 * scale, hy - 14 * scale);
+    ctx.lineTo(hx + 1 * scale, hy - 6 * scale);
     ctx.fill();
     // Tail.
-    ctx.strokeStyle = flash ? '#5a3a3a' : '#2b2b36';
+    ctx.strokeStyle = flash ? '#5a3a3a' : wolf.alpha ? '#1c151c' : '#2b2b36';
     ctx.lineWidth = 6;
     ctx.beginPath();
-    ctx.moveTo(x - 20, y);
-    ctx.quadraticCurveTo(x - 34, y - 6 + Math.sin(state.time * 6 + wolf.phase) * 4, x - 38, y + 2);
+    ctx.moveTo(x - 20 * scale, y);
+    ctx.quadraticCurveTo(x - 34 * scale, y - 6 * scale + Math.sin(state.time * 6 + wolf.phase) * 4, x - 38 * scale, y + 2);
     ctx.stroke();
-    // Glowing eyes — the thing you see first in the dark.
+    // Glowing eyes — the thing you see first in the dark. The alpha's
+    // burn ember-orange and throw a wider glow.
     const eyeGlow = 0.7 + Math.sin(state.time * 4 + wolf.phase) * 0.3;
-    ctx.fillStyle = `rgba(255,211,77,${eyeGlow * 0.25})`;
+    const eye = wolf.alpha ? '255,122,48' : '255,211,77';
+    const eyeR = wolf.alpha ? 10 : 8;
+    ctx.fillStyle = `rgba(${eye},${eyeGlow * 0.25})`;
     ctx.beginPath();
-    ctx.arc(hx + (dx / d) * 4, hy - 2, 8, 0, Math.PI * 2);
+    ctx.arc(hx + (dx / d) * 4, hy - 2, eyeR, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = `rgba(255,211,77,${eyeGlow})`;
+    ctx.fillStyle = `rgba(${eye},${eyeGlow})`;
     ctx.beginPath();
-    ctx.arc(hx + (dx / d) * 4 - 3.5, hy - 2, 3.4, 0, Math.PI * 2);
-    ctx.arc(hx + (dx / d) * 4 + 3.5, hy - 2, 3.4, 0, Math.PI * 2);
+    ctx.arc(hx + (dx / d) * 4 - 3.5 * scale, hy - 2, 3.4 * scale, 0, Math.PI * 2);
+    ctx.arc(hx + (dx / d) * 4 + 3.5 * scale, hy - 2, 3.4 * scale, 0, Math.PI * 2);
     ctx.fill();
     if (wolf.state === 'lunge') {
       ctx.strokeStyle = 'rgba(255,255,255,0.5)';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(x - (dx / d) * 26, y - (dy / d) * 14);
-      ctx.lineTo(x - (dx / d) * 14, y - (dy / d) * 8);
+      ctx.moveTo(x - (dx / d) * 26 * scale, y - (dy / d) * 14 * scale);
+      ctx.lineTo(x - (dx / d) * 14 * scale, y - (dy / d) * 8 * scale);
       ctx.stroke();
+    }
+    // A health bar over any wolf that has taken a hit.
+    if (wolf.hp < wolf.maxHp) {
+      const w = wolf.alpha ? 48 : 34;
+      const by = y - 36 * scale;
+      ctx.fillStyle = 'rgba(10,14,24,0.75)';
+      ctx.fillRect(x - w / 2, by, w, 5);
+      ctx.fillStyle = wolf.alpha ? '#ff7a30' : '#e14b5a';
+      ctx.fillRect(x - w / 2 + 1, by + 1, (w - 2) * Math.max(0, wolf.hp) / wolf.maxHp, 3);
     }
   }
 
@@ -482,6 +518,17 @@ export function createRenderer(canvas) {
       ctx.beginPath();
       ctx.arc(x, y, 18, 0, Math.PI * 2);
       ctx.fill();
+    } else if (build.mode === 'trap') {
+      ctx.fillStyle = build.valid ? '#d7c9a8' : '#e14b5a';
+      for (let i = 0; i < 5; i += 1) {
+        const a = (i / 5) * Math.PI * 2 + 0.4;
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(a) * 16, y + Math.sin(a) * 9);
+        ctx.lineTo(x + Math.cos(a + 0.3) * 16, y + Math.sin(a + 0.3) * 9);
+        ctx.lineTo(x + Math.cos(a + 0.15) * 5, y + Math.sin(a + 0.15) * 3 - 14);
+        ctx.closePath();
+        ctx.fill();
+      }
     } else {
       ctx.fillStyle = build.valid ? '#a07f52' : '#e14b5a';
       ctx.fillRect(x - 26, y - 30, 52, 30);
@@ -553,6 +600,8 @@ export function createRenderer(canvas) {
       ctx.fill();
     }
     ctx.restore();
+    // The wet sheen rain leaves on the ground.
+    drawWetSheen(ctx, state, cam);
     // Fireflies after dark.
     if (phase === 'night' || phase === 'dusk') {
       for (const fly of state.world.fireflies) {
@@ -604,6 +653,7 @@ export function createRenderer(canvas) {
     const drawables = [];
     for (const node of state.world.nodes) if (node.alive) drawables.push({ y: node.y, draw: () => drawNode(cam, state, node) });
     for (const s of state.structures) drawables.push({ y: s.y, draw: () => drawStructure(cam, state, s) });
+    for (const t of state.traps.traps) drawables.push({ y: t.y, draw: () => drawTrap(cam, state, t) });
     for (const deer of state.deer) drawables.push({ y: deer.y, draw: () => drawDeer(cam, state, deer) });
     for (const wolf of state.pack.wolves) if (!wolf.dead) drawables.push({ y: wolf.y, draw: () => drawWolf(cam, state, wolf) });
     drawables.push({ y: state.player.y, draw: () => drawPlayer(cam, state) });
@@ -613,6 +663,9 @@ export function createRenderer(canvas) {
     drawGhost(cam, state);
     drawLights(cam, state);
     drawWeather(cam, state);
+    // Screen-space warnings, on top of everything else.
+    drawThreatArrows(ctx, state, cam);
+    drawLowHealthVignette(ctx, state);
     return cam;
   }
 

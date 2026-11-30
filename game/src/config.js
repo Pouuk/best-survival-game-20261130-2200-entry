@@ -49,8 +49,10 @@ export const NODE_COUNTS = { tree: 46, rock: 26, bush: 20, shard: 16, flax: 18 }
 export const RECIPES = {
   campfire: { cost: { wood: 5, stone: 3 }, light: 260, label: 'Campfire' },
   wall: { cost: { wood: 4 }, label: 'Wooden wall' },
+  trap: { cost: { wood: 3, stone: 2 }, label: 'Spike trap' },
   torch: { cost: { wood: 2, ember: 1 }, light: 190, label: 'Torch' },
   meal: { cost: { berries: 2 }, label: 'Cooked meal' },
+  bandage: { cost: { fiber: 2 }, label: 'Bandage' },
 };
 
 export const WOLF = {
@@ -64,6 +66,30 @@ export const WOLF = {
   fireAvoid: 150,
   spawnPerNight: 5,
   emberDrop: 2,
+};
+
+// The alpha: one per night from night two. Bigger, tougher, its eyes
+// burning ember-orange — the pack's answer to a keeper who holds.
+export const ALPHA = {
+  radius: 22,
+  speed: 118,
+  huntSpeed: 150,
+  health: 8,
+  biteDamage: 18,
+  biteCooldown: 1.1,
+  emberDrop: 2,
+};
+
+// A spike trap: sharpened stakes that bite any wolf walking over them.
+export const TRAP = {
+  charges: 3,
+  damage: 1,
+  radius: 34,
+};
+
+// A bandage: woven fiber that closes a wound on the spot.
+export const BANDAGE = {
+  heal: 25,
 };
 
 export const FIRE = {

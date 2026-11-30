@@ -2,7 +2,9 @@
 // stages the real game — the same world, the same renderer — then plays
 // it forward a few fixed steps, so the frame is what a real game looks
 // like and the same seed always gives the same frame.
-import { DAY_LENGTH, NIGHT_LENGTH, PLAYER } from './config.js';
+import { DAY_LENGTH, NIGHT_LENGTH, PLAYER, WOLF } from './config.js';
+import { createAlpha } from './alpha.js';
+import { placeTrap } from './traps.js';
 import { SCREEN_PLAY } from './hud.js';
 
 function nearestNodeOf(state, kind, nearX, nearY) {
@@ -35,7 +37,31 @@ function addWall(state, x, y) {
 }
 
 function addWolf(state, x, y) {
-  state.pack.wolves.push({ x, y, hp: 3, biteCooldown: 0, phase: state.rng.range(0, 6), state: 'hunt', flash: 0, dead: false });
+  const wolf = {
+    x, y, hp: WOLF.health, maxHp: WOLF.health, radius: WOLF.radius,
+    speed: WOLF.speed, huntSpeed: WOLF.huntSpeed, biteDamage: WOLF.biteDamage,
+    emberDrop: WOLF.emberDrop, biteCooldown: 0, phase: state.rng.range(0, 6),
+    state: 'hunt', flash: 0, dead: false, alpha: false,
+  };
+  state.pack.wolves.push(wolf);
+  return wolf;
+}
+
+// The alpha, staged in view with ember eyes and a health bar already showing.
+function addAlpha(state, x, y) {
+  const alpha = createAlpha(state.rng, x, y);
+  state.pack.wolves.push(alpha);
+  return alpha;
+}
+
+function addTrap(state, x, y) {
+  return placeTrap(state.traps, x, y);
+}
+
+// A floating label, set after the settle so it is still bright when the
+// frame is taken.
+function addFloater(state, x, y, text, color) {
+  state.floaters.push({ x, y, text, color: color ?? '#ffe1a0', life: 1.4, maxLife: 1.4 });
 }
 
 function burstEmbers(state, x, y, count) {
@@ -79,22 +105,36 @@ export function stageShot(name, state, step) {
   state.time = 0;
 
   if (name === 'night') {
-    // Deep night: the campfire blazing, two wolves closing in, rain.
+    // Deep night: the campfire blazing, the alpha closing in with two
+    // wolves behind it, rain soaking the ground, fireflies out.
     state.clock.day = 2;
     state.clock.time = DAY_LENGTH + 14;
     state.clock.rain = 0.85;
     state.clock.rainTimer = 20;
+    state.weather.wet = 0.8;
     state.player.health = 72;
     state.player.hunger = 58;
     state.player.hasTorch = true;
     state.player.tool = 'torch';
-    Object.assign(state.inventory, { wood: 9, stone: 4, berries: 5, ember: 3, fiber: 2, meals: 1 });
+    Object.assign(state.inventory, { wood: 9, stone: 4, berries: 5, ember: 3, fiber: 2, meals: 1, bandages: 1 });
     putPlayerNear(state, shrine.x + 40, shrine.y + 90);
     addCampfire(state, shrine.x - 60, shrine.y + 60);
     addCampfire(state, shrine.x + 150, shrine.y - 40);
-    addWolf(state, shrine.x + 130, shrine.y + 170);
+    addTrap(state, shrine.x + 60, shrine.y + 150);
+    // The alpha in view, already hurt so its health bar shows; two
+    // wolves off-screen so the red edge arrows point at them.
+    const alpha = addAlpha(state, shrine.x + 230, shrine.y + 40);
+    alpha.hp = 5;
+    const hurt = addWolf(state, shrine.x + 130, shrine.y + 170);
+    hurt.hp = 2;
     addWolf(state, shrine.x - 150, shrine.y + 170);
-    addWolf(state, shrine.x + 320, shrine.y + 60);
+    addWolf(state, shrine.x + 900, shrine.y + 500);
+    // Far to the left at mid-height, so its edge arrow lands clear of
+    // the health bar at the top of the screen.
+    addWolf(state, shrine.x - 850, shrine.y + 250);
+    // The night's alpha is already in the scene, so the game must not
+    // send a second one while the frame settles.
+    state.pack.alphaSpawnedNight = 2;
     state.score = 140;
     state.wolvesDriven = 2;
     settle(state, step, 1.2);
@@ -104,19 +144,20 @@ export function stageShot(name, state, step) {
   }
 
   if (name === 'craft') {
-    // Midday building: the wall ghost at the mouse, the panel open,
-    // gathered piles in the pack, the fire already lit.
+    // Midday building: the spike-trap ghost at the mouse, a trap already
+    // set by the wall, the panel open, gathered piles in the pack.
     state.clock.day = 1;
     state.clock.time = 46;
     state.player.health = 96;
     state.player.hunger = 81;
-    Object.assign(state.inventory, { wood: 12, stone: 8, berries: 6, ember: 2, fiber: 4, meals: 0 });
+    Object.assign(state.inventory, { wood: 12, stone: 8, berries: 6, ember: 2, fiber: 4, meals: 0, bandages: 1 });
     addCampfire(state, shrine.x - 70, shrine.y + 40);
     addWall(state, shrine.x + 130, shrine.y + 120);
+    addTrap(state, shrine.x + 190, shrine.y + 60);
     putPlayerNear(state, shrine.x + 30, shrine.y + 130);
-    state.build.mode = 'wall';
-    state.build.ghostX = shrine.x + 190;
-    state.build.ghostY = shrine.y + 150;
+    state.build.mode = 'trap';
+    state.build.ghostX = shrine.x + 230;
+    state.build.ghostY = shrine.y + 110;
     state.build.valid = true;
     state.mouseWorld.x = state.build.ghostX;
     state.mouseWorld.y = state.build.ghostY;
@@ -127,22 +168,27 @@ export function stageShot(name, state, step) {
   }
 
   if (name === 'fight') {
-    // Dusk combat: spear out, a wolf at arm's length, embers flying,
-    // health low but the keeper is still fighting.
+    // Dusk combat: spear out, the alpha at arm's length, embers flying,
+    // health low and the red pulse closing in.
     state.clock.day = 3;
     state.clock.time = DAY_LENGTH - 3;
-    state.player.health = 34;
+    state.player.health = 26;
     state.player.hunger = 41;
     state.player.hasTorch = true;
     state.player.tool = 'spear';
-    Object.assign(state.inventory, { wood: 7, stone: 5, berries: 2, ember: 4, fiber: 1, meals: 1 });
+    Object.assign(state.inventory, { wood: 7, stone: 5, berries: 2, ember: 4, fiber: 1, meals: 1, bandages: 1 });
     putPlayerNear(state, shrine.x - 40, shrine.y + 80);
     addCampfire(state, shrine.x - 130, shrine.y + 30);
     addWall(state, shrine.x + 90, shrine.y + 140);
+    addTrap(state, shrine.x + 40, shrine.y + 160);
     const wolfX = state.player.x + 72;
     const wolfY = state.player.y - 10;
-    addWolf(state, wolfX, wolfY);
+    const alpha = addAlpha(state, wolfX, wolfY);
+    alpha.hp = 5;
     addWolf(state, shrine.x + 260, shrine.y + 200);
+    // The night's alpha is already in the scene, so the game must not
+    // send a second one while the frame settles.
+    state.pack.alphaSpawnedNight = 3;
     state.player.faceX = 1;
     state.player.faceY = 0;
     state.mouseWorld.x = wolfX;
@@ -150,24 +196,27 @@ export function stageShot(name, state, step) {
     state.score = 260;
     state.wolvesDriven = 3;
     settle(state, step, 0.5);
-    // The swing and the embers are set after the settle, so the frame
-    // catches the thrust mid-swing with sparks still in the air.
+    // The swing, the damage number and the embers are set after the
+    // settle, so the frame catches the thrust mid-swing.
     state.player.swingTime = 0.2;
     state.player.swingCooldown = 0.1;
+    addFloater(state, wolfX, wolfY - 26, '-1', '#ff5a4a');
     burstEmbers(state, wolfX, wolfY, 16);
     burstEmbers(state, shrine.x - 130, shrine.y + 30, 8);
     return;
   }
 
   // 'day' (and any unknown name): bright morning, chopping a tree by
-  // the campfire, a wall already up, a wolf watching from the treeline.
+  // the campfire, a wall and a spike trap already up, a wolf watching
+  // from the treeline.
   state.clock.day = 1;
   state.clock.time = 38;
   state.player.health = 100;
   state.player.hunger = 88;
-  Object.assign(state.inventory, { wood: 6, stone: 2, berries: 4, ember: 1, fiber: 2, meals: 0 });
+  Object.assign(state.inventory, { wood: 6, stone: 2, berries: 4, ember: 1, fiber: 2, meals: 0, bandages: 0 });
   addCampfire(state, shrine.x - 80, shrine.y + 50);
   addWall(state, shrine.x + 120, shrine.y + 130);
+  addTrap(state, shrine.x + 170, shrine.y + 90);
   const tree = nearestNodeOf(state, 'tree', shrine.x + 60, shrine.y + 60);
   if (tree) {
     tree.hp = 2;
@@ -180,13 +229,16 @@ export function stageShot(name, state, step) {
   } else {
     putPlayerNear(state, shrine.x + 40, shrine.y + 80);
   }
-  // A wolf watches from the treeline, close enough to read as a threat.
-  addWolf(state, state.player.x + 310, state.player.y - 190);
+  // A wolf watches from the treeline, close enough to read as a threat —
+  // already hurt, so its health bar shows.
+  const watcher = addWolf(state, state.player.x + 310, state.player.y - 190);
+  watcher.hp = 2;
   state.score = 12;
   settle(state, step, 1.0);
-  // The swing and the chips are set after the settle, so the frame
-  // catches the chop mid-swing.
+  // The swing, the chips and the pickup label are set after the settle,
+  // so the frame catches the chop mid-swing.
   state.player.swingTime = 0.2;
   state.player.swingCooldown = 0.1;
+  addFloater(state, state.player.x + 30, state.player.y - 30, '+1 Wood', '#ffe1a0');
   if (tree) burstChips(state, tree.x, tree.y, 10);
 }

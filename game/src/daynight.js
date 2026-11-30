@@ -57,8 +57,17 @@ export function stepDayNight(clock, dt, rng) {
   }
   clock.rainTimer -= dt;
   if (clock.rainTimer <= 0) {
-    clock.rain = clock.rain > 0.4 ? 0 : rng.range(0.5, 1);
-    clock.rainTimer = clock.rain > 0 ? rng.range(12, 26) : rng.range(30, 70);
+    // Showers come by day: rain soaks the valley while the sun is up
+    // and leaves it wet for the night. Nights stay dry and cold.
+    if (clock.rain > 0.4) {
+      clock.rain = 0;
+      clock.rainTimer = rng.range(30, 70);
+    } else if (phaseOf(clock) === PHASE_DAY || phaseOf(clock) === PHASE_DUSK) {
+      clock.rain = rng.range(0.5, 1);
+      clock.rainTimer = rng.range(12, 26);
+    } else {
+      clock.rainTimer = rng.range(20, 40);
+    }
   }
   clock.fog += (rng.range(0.08, 0.3) - clock.fog) * dt * 0.02;
 }

@@ -9,15 +9,22 @@ import { DAY_LENGTH, NIGHT_LENGTH, PLAYER, RECIPES, SCORE, STEP, WORLD_HEIGHT, W
 import { createRandom } from './random.js';
 import { generateWorld } from './world.js';
 import {
-  ACTION_BUILD_FIRE, ACTION_BUILD_WALL, ACTION_CONFIRM, ACTION_COOK, ACTION_CRAFT_TORCH,
-  ACTION_EAT, ACTION_INTERACT, ACTION_MUTE, ACTION_PAUSE, ACTION_ROLL,
-  ACTION_TOOL_1, ACTION_TOOL_2, ACTION_TOOL_3, createInput,
+  ACTION_BUILD_FIRE, ACTION_BUILD_TRAP, ACTION_BUILD_WALL, ACTION_CONFIRM, ACTION_COOK,
+  ACTION_CRAFT_BANDAGE, ACTION_CRAFT_TORCH, ACTION_EAT, ACTION_INTERACT, ACTION_MUTE,
+  ACTION_PAUSE, ACTION_ROLL, ACTION_TOOL_1, ACTION_TOOL_2, ACTION_TOOL_3, ACTION_USE_BANDAGE,
+  createInput,
 } from './input.js';
 import { createDayNight, hasWon, isNight, phaseOf, stepDayNight } from './daynight.js';
 import { createPlayer, eatBerry, eatMeal, hurtPlayer, movePlayer, selectTool, startRoll, startSwing, stepVitals } from './player.js';
 import { createWolfPack, stepWolves, strikeWolf, wolvesAlive } from './wolves.js';
 import { canAfford, createInventory, hitNode } from './gather.js';
-import { cancelBuild, cookMeal, craftTorch, createBuildState, flashMessage, placeStructure, placementValid, startBuild, stepBuild } from './craft.js';
+import {
+  cancelBuild, cookMeal, craftBandage, craftTorch, createBuildState, flashMessage,
+  placeStructure, placeTrapBuild, placementValid, startBuild, stepBuild, useBandage,
+} from './craft.js';
+import { createTraps, stepTraps } from './traps.js';
+import { createFeedback, showBanner, stepFeedback } from './feedback.js';
+import { createWeather, stepWeather } from './weather.js';
 import { nodeAt } from './world.js';
 import { createAudio } from './audio.js';
 import { createRenderer } from './render.js';
@@ -62,6 +69,10 @@ function createGame(seedValue) {
     floaters: [],
     deer,
     build: createBuildState(),
+    traps: createTraps(),
+    feedback: createFeedback(),
+    weather: createWeather(),
+    prevPhase: 'day',
     mouseWorld: { x: shrine.x + 60, y: shrine.y + 110 },
     mouseScreen: { x: 640, y: 360 },
     camera: { x: 0, y: 0 },
@@ -164,8 +175,21 @@ function stepSim(s, dt) {
     flashMessage(s.build, `Dawn of day ${Math.min(s.clock.day, 5)} — you survived the night.`);
     announce(`Day ${s.clock.day}.`);
   }
+  // Nightfall gets a banner and a howl; dawn gets a banner of its own.
+  const phase = phaseOf(s.clock);
+  if (phase !== s.prevPhase) {
+    if (phase === 'night' && s.screen === SCREEN_PLAY) {
+      showBanner(s.feedback, `Night ${s.clock.day} — the wolves come`);
+      audio.howl();
+    } else if (phase === 'day' && s.screen === SCREEN_PLAY) {
+      showBanner(s.feedback, `Day ${s.clock.day} — gather while the sun holds`);
+    }
+    s.prevPhase = phase;
+  }
   stepAmbient(s, dt);
   stepBuild(s.build, dt);
+  stepFeedback(s.feedback, dt);
+  stepWeather(s.weather, s, dt);
   const night = isNight(s.clock);
   const lights = lightsOf(s);
   const fireNear = nearFire(s);
@@ -179,18 +203,36 @@ function stepSim(s, dt) {
         const dx = wolf.x - structure.x;
         const dy = wolf.y - structure.y;
         const d = Math.hypot(dx, dy);
-        if (d < 44 && d > 0.01) {
-          wolf.x = structure.x + (dx / d) * 44;
-          wolf.y = structure.y + (dy / d) * 44;
+        if (d < wolf.radius + 29 && d > 0.01) {
+          wolf.x = structure.x + (dx / d) * (wolf.radius + 29);
+          wolf.y = structure.y + (dy / d) * (wolf.radius + 29);
         }
       }
     }
-    const bites = stepWolves(s.pack, dt, s.rng, s.player, lights, night);
+    const bites = stepWolves(s.pack, dt, s.rng, s.player, lights, night, s.clock.day);
     for (const bite of bites) {
       if (hurtPlayer(s.player, bite.damage)) {
         audio.hurt();
         addFloater(s, s.player.x, s.player.y - 26, `-${bite.damage}`, '#ff8a7a');
         burst(s, s.player.x, s.player.y, 6, ['#e14b5a', '#ff8a7a'], 90);
+      }
+    }
+    // Traps bite back at anything that steps on them.
+    const trapHits = stepTraps(s.traps, s.pack);
+    for (const hit of trapHits) {
+      audio.trapSnap();
+      addFloater(s, hit.wolf.x, hit.wolf.y - 26, `-${hit.damage}`, '#ff5a4a');
+      burst(s, hit.wolf.x, hit.wolf.y, 5, ['#c9a06a', '#8a6a42'], 70);
+      if (hit.slain) {
+        s.inventory.ember += hit.wolf.emberDrop;
+        s.wolvesDriven += 1;
+        s.score += SCORE.perWolf;
+        addFloater(s, hit.wolf.x, hit.wolf.y - 44, `+${hit.wolf.emberDrop} ember`, '#ffb347');
+        audio.pickup();
+      }
+      if (hit.broke) {
+        burst(s, hit.trap.x, hit.trap.y, 8, ['#8a6a42', '#c9a06a'], 80);
+        addFloater(s, hit.trap.x, hit.trap.y - 24, 'Trap broken', '#e8dcc0');
       }
     }
     // Dawn sends the surviving wolves back to the treeline.
@@ -218,7 +260,7 @@ function stepSim(s, dt) {
     }
   } else {
     // On the title screen the valley still breathes.
-    stepWolves(s.pack, dt, s.rng, s.player, lights, false);
+    stepWolves(s.pack, dt, s.rng, s.player, lights, false, s.clock.day);
   }
 }
 
@@ -231,18 +273,32 @@ function handleClick(s, input, click) {
   const mx = s.camera.x + click.x;
   const my = s.camera.y + click.y;
   if (s.build.mode) {
-    s.build.valid = placementValid(s.build, mx, my, s.world, s.structures);
+    s.build.valid = placementValid(s.build, mx, my, s.world, s.structures, s.traps);
     if (!s.build.valid) {
       flashMessage(s.build, 'Cannot build there.');
       return;
     }
-    const placed = placeStructure(s.build, s.inventory, s.structures, s.build.mode, mx, my);
+    const mode = s.build.mode;
+    if (mode === 'trap') {
+      const trap = placeTrapBuild(s.build, s.inventory, s.traps, mx, my, s.world, s.structures);
+      if (trap) {
+        s.score += SCORE.perStructure;
+        audio.build();
+        burst(s, mx, my, 10, ['#c9a06a', '#8a6a42', '#e8dcc0'], 80);
+        addFloater(s, mx, my - 24, 'Spike trap set', '#ffe1a0');
+        flashMessage(s.build, '');
+      } else {
+        flashMessage(s.build, 'A spike trap needs 3 wood + 2 stone.');
+      }
+      return;
+    }
+    const placed = placeStructure(s.build, s.inventory, s.structures, mode, mx, my);
     if (placed) {
       s.score += SCORE.perStructure;
       audio.build();
       burst(s, mx, my, 10, ['#c9a06a', '#8a6a42', '#e8dcc0'], 80);
-      addFloater(s, mx, my - 24, s.build.mode === 'campfire' ? 'Campfire lit' : 'Wall raised', '#ffe1a0');
-      flashMessage(s.build, s.build.mode === null ? '' : '');
+      addFloater(s, mx, my - 24, mode === 'campfire' ? 'Campfire lit' : 'Wall raised', '#ffe1a0');
+      flashMessage(s.build, '');
     } else {
       flashMessage(s.build, 'Not enough gathered yet.');
     }
@@ -258,11 +314,12 @@ function handleClick(s, input, click) {
   if (hit) {
     if (!startSwing(p, hit.wolf)) return;
     burst(s, hit.wolf.x, hit.wolf.y, 8, ['#ff7a30', '#ffb347', '#2b2b36'], 110);
+    addFloater(s, hit.wolf.x, hit.wolf.y - 26, '-1', '#ff5a4a');
     if (hit.slain) {
-      s.inventory.ember += 2;
+      s.inventory.ember += hit.wolf.emberDrop;
       s.wolvesDriven += 1;
       s.score += SCORE.perWolf;
-      addFloater(s, hit.wolf.x, hit.wolf.y - 24, '+2 ember', '#ffb347');
+      addFloater(s, hit.wolf.x, hit.wolf.y - 44, `+${hit.wolf.emberDrop} ember`, '#ffb347');
       audio.pickup();
     } else {
       audio.chop();
@@ -344,6 +401,28 @@ function handleActions(s, input) {
     if (canAfford(s.inventory, RECIPES.wall.cost)) startBuild(s.build, 'wall');
     else flashMessage(s.build, 'A wall needs 4 wood.');
   }
+  if (actions & ACTION_BUILD_TRAP) {
+    if (canAfford(s.inventory, RECIPES.trap.cost)) startBuild(s.build, 'trap');
+    else flashMessage(s.build, 'A spike trap needs 3 wood + 2 stone.');
+  }
+  if (actions & ACTION_CRAFT_BANDAGE) {
+    if (craftBandage(s.inventory)) {
+      audio.build();
+      addFloater(s, s.player.x, s.player.y - 26, '+1 bandage', '#ffe1a0');
+    } else {
+      flashMessage(s.build, 'A bandage needs 2 fiber.');
+    }
+  }
+  if (actions & ACTION_USE_BANDAGE) {
+    if (useBandage(s.player, s.inventory)) {
+      audio.heal();
+      addFloater(s, s.player.x, s.player.y - 26, '+25 HP', '#8aff9a');
+    } else if (s.inventory.bandages <= 0) {
+      flashMessage(s.build, 'No bandage yet — weave one from fiber (B).');
+    } else {
+      flashMessage(s.build, 'Already at full health.');
+    }
+  }
   if (actions & ACTION_CRAFT_TORCH) {
     if (s.player.hasTorch) flashMessage(s.build, 'You already carry a torch.');
     else if (craftTorch(s.player, s.inventory)) {
@@ -409,7 +488,7 @@ function runGame() {
     if (state.build.mode) {
       state.build.ghostX = state.mouseWorld.x;
       state.build.ghostY = state.mouseWorld.y;
-      state.build.valid = placementValid(state.build, state.mouseWorld.x, state.mouseWorld.y, state.world, state.structures);
+      state.build.valid = placementValid(state.build, state.mouseWorld.x, state.mouseWorld.y, state.world, state.structures, state.traps);
     }
     handleActions(state, input);
     if (state.screen === SCREEN_TITLE || state.screen === SCREEN_PLAY) {

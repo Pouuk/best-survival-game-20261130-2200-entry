@@ -14,6 +14,9 @@ export const ACTION_TOOL_1 = 512;
 export const ACTION_TOOL_2 = 1024;
 export const ACTION_TOOL_3 = 2048;
 export const ACTION_MUTE = 4096;
+export const ACTION_BUILD_TRAP = 8192;
+export const ACTION_CRAFT_BANDAGE = 16384;
+export const ACTION_USE_BANDAGE = 32768;
 
 const KEY_ACTIONS = {
   Space: ACTION_CONFIRM | ACTION_ROLL,
@@ -26,6 +29,9 @@ const KEY_ACTIONS = {
   KeyT: ACTION_CRAFT_TORCH,
   KeyM: ACTION_COOK,
   KeyQ: ACTION_EAT,
+  KeyR: ACTION_BUILD_TRAP,
+  KeyB: ACTION_CRAFT_BANDAGE,
+  KeyH: ACTION_USE_BANDAGE,
   Digit1: ACTION_TOOL_1,
   Digit2: ACTION_TOOL_2,
   Digit3: ACTION_TOOL_3,

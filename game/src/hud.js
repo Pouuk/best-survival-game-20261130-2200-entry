@@ -4,6 +4,7 @@
 import { RECIPES, TOOL_NAMES, TOOLS } from './config.js';
 import { INVENTORY_SLOTS } from './gather.js';
 import { dayLabel, phaseOf, skyDial } from './daynight.js';
+import { drawBanner } from './feedback.js';
 
 export const SCREEN_TITLE = 'title';
 export const SCREEN_PLAY = 'play';
@@ -18,6 +19,7 @@ const SLOT_ICONS = {
   ember: { draw: drawEmberIcon },
   fiber: { draw: drawFiberIcon },
   meals: { draw: drawMealIcon },
+  bandages: { draw: drawBandageIcon },
 };
 
 function drawWoodIcon(ctx, x, y) {
@@ -84,6 +86,15 @@ function drawMealIcon(ctx, x, y) {
   ctx.fill();
   ctx.fillStyle = '#7a4a22';
   ctx.fillRect(x - 5, y - 1, 10, 2);
+}
+function drawBandageIcon(ctx, x, y) {
+  ctx.fillStyle = '#e8e4d8';
+  ctx.beginPath();
+  ctx.roundRect(x - 9, y - 6, 18, 12, 3);
+  ctx.fill();
+  ctx.fillStyle = '#e14b5a';
+  ctx.fillRect(x - 2, y - 4, 4, 8);
+  ctx.fillRect(x - 5, y - 2, 10, 4);
 }
 
 function bar(ctx, x, y, w, h, value, max, fill, label) {
@@ -208,8 +219,10 @@ export function createHud(canvas) {
     const rows = [
       { key: 'campfire', hotkey: 'F', cost: '5 wood · 3 stone', desc: 'light + cooking' },
       { key: 'wall', hotkey: 'G', cost: '4 wood', desc: 'blocks wolves' },
+      { key: 'trap', hotkey: 'R', cost: '3 wood · 2 stone', desc: 'hurts wolves' },
       { key: 'torch', hotkey: 'T', cost: '2 wood · 1 ember', desc: 'portable light' },
       { key: 'meal', hotkey: 'M', cost: '2 berries · near fire', desc: '+42 hunger' },
+      { key: 'bandage', hotkey: 'B', cost: '2 fiber', desc: 'heals 25 HP' },
     ];
     ctx.fillStyle = 'rgba(10,14,24,0.78)';
     ctx.beginPath();
@@ -241,7 +254,7 @@ export function createHud(canvas) {
     });
     ctx.fillStyle = 'rgba(255,255,255,0.75)';
     ctx.font = '11px system-ui, sans-serif';
-    ctx.fillText('F/G: pick, then click ground to place.', x + 14, y + 30 + rows.length * 46 - 6);
+    ctx.fillText('F/G/R place · B bandage · H heal', x + 14, y + 30 + rows.length * 46 - 6);
   }
 
   function drawTopBar(state) {
@@ -284,7 +297,7 @@ export function createHud(canvas) {
       ctx.font = '13px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const text = 'WASD move · Click to chop / gather / fight · E eat berry · F campfire · G wall · Space roll';
+      const text = 'WASD move · Click to chop / gather / fight · E eat · F campfire · G wall · R trap · B bandage · H heal · Space roll';
       const w = ctx.measureText(text).width + 24;
       ctx.beginPath();
       ctx.roundRect((1280 - w) / 2, 720 - 146, w, 26, 8);
@@ -316,6 +329,7 @@ export function createHud(canvas) {
       drawInventory(state);
       drawCraftPanel(state);
       drawMessage(state);
+      drawBanner(ctx, state.feedback);
       drawHint(state);
       if (screen === SCREEN_PAUSED) {
         overlay('Paused', ['Press P or Esc to keep playing.'], '#ffd678');
@@ -328,7 +342,7 @@ export function createHud(canvas) {
         'Gather by day. Build by dusk. Hold the fire at night.',
         'Survive 5 days — the vale endures, or it goes dark.',
         '',
-        'WASD move · Click chop / gather / fight · E eat · F campfire · G wall · Space roll',
+        'WASD move · Click chop / gather / fight · E eat · F campfire · G wall · R trap · B bandage · Space roll',
         'Press Space or click to begin.',
       ], '#ffb347');
       return;

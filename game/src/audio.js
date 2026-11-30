@@ -120,6 +120,20 @@ export function createAudio() {
     wolf() {
       blip(90, 0.6, 'sawtooth', 0.14, 55);
     },
+    // The nightfall howl: a low call that slides down twice, the pack
+    // announcing itself as the dark closes in.
+    howl() {
+      blip(220, 0.9, 'sawtooth', 0.1, 90);
+      setTimeout(() => blip(180, 0.9, 'sawtooth', 0.08, 70), 320);
+    },
+    // A trap snapping shut under a wolf's paw.
+    trapSnap() {
+      blip(320, 0.07, 'square', 0.18, 120);
+    },
+    // A soft rising chime for a wound closing.
+    heal() {
+      blip(520, 0.18, 'sine', 0.14, 780);
+    },
     win() {
       blip(523, 0.3, 'sine', 0.16);
       setTimeout(() => blip(659, 0.3, 'sine', 0.16), 180);
