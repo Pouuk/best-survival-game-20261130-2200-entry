@@ -1,0 +1,80 @@
+// Emberkeep tuning: every number the game balances on lives here, so a
+// playtest tweak never means hunting through the simulation.
+export const STEP = 1 / 60;
+export const WORLD_WIDTH = 2400;
+export const WORLD_HEIGHT = 1800;
+export const VIEW_WIDTH = 1280;
+export const VIEW_HEIGHT = 720;
+
+// One full day is a long warm gathering stretch and a short cold night.
+export const DAY_LENGTH = 90;
+export const NIGHT_LENGTH = 45;
+export const DAYS_TO_WIN = 5;
+
+export const PLAYER = {
+  radius: 16,
+  speed: 175,
+  rollSpeed: 430,
+  rollTime: 0.22,
+  rollCooldown: 0.9,
+  maxHealth: 100,
+  maxHunger: 100,
+  // Hunger falls slowly all day; an empty belly starts eating health.
+  hungerDrain: 0.5,
+  starveDamage: 1.2,
+  // Cold bites at night, but only outside any firelight.
+  coldDamage: 1.6,
+  gatherRange: 92,
+  attackRange: 78,
+  swingTime: 0.34,
+  swingCooldown: 0.34,
+  berryHeal: 14,
+  mealHeal: 42,
+};
+
+export const TOOLS = ['axe', 'spear', 'torch'];
+export const TOOL_NAMES = { axe: 'Axe', spear: 'Spear', torch: 'Torch' };
+
+// What a node gives up, and how many hits it takes.
+export const NODES = {
+  tree: { hits: 3, yield: { wood: 2 }, radius: 26 },
+  rock: { hits: 4, yield: { stone: 2 }, radius: 24 },
+  bush: { hits: 1, yield: { berries: 3 }, radius: 20 },
+  shard: { hits: 1, yield: { ember: 1 }, radius: 14 },
+  flax: { hits: 1, yield: { fiber: 2 }, radius: 16 },
+};
+export const NODE_COUNTS = { tree: 46, rock: 26, bush: 20, shard: 16, flax: 18 };
+
+// Recipes: gathering pays for the things that answer the night.
+export const RECIPES = {
+  campfire: { cost: { wood: 5, stone: 3 }, light: 260, label: 'Campfire' },
+  wall: { cost: { wood: 4 }, label: 'Wooden wall' },
+  torch: { cost: { wood: 2, ember: 1 }, light: 190, label: 'Torch' },
+  meal: { cost: { berries: 2 }, label: 'Cooked meal' },
+};
+
+export const WOLF = {
+  radius: 15,
+  speed: 132,
+  huntSpeed: 168,
+  health: 3,
+  biteDamage: 12,
+  biteCooldown: 1.1,
+  // Wolves will not step into lit ground; fire is the player's wall.
+  fireAvoid: 150,
+  spawnPerNight: 5,
+  emberDrop: 2,
+};
+
+export const FIRE = {
+  campfireWarm: 240,
+  torchWarm: 170,
+  emberFuelPerNight: 0,
+};
+
+export const SCORE = {
+  perDay: 100,
+  perStructure: 25,
+  perWolf: 40,
+  perGather: 2,
+};
