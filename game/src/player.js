@@ -15,6 +15,7 @@ export function createPlayer(x, y) {
     hunger: PLAYER.maxHunger,
     tool: 'axe',
     hasTorch: false,
+    hasLantern: false,
     rollTime: 0,
     rollCooldown: 0,
     swingTime: 0,

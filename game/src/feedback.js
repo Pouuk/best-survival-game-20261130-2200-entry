@@ -26,12 +26,14 @@ export function drawBanner(ctx, feedback) {
   ctx.font = 'bold 26px system-ui, sans-serif';
   const w = ctx.measureText(feedback.banner).width + 44;
   ctx.beginPath();
-  ctx.roundRect((VIEW_WIDTH - w) / 2, 132, w, 44, 10);
+  // Below the HUD pills (objective at 116–150, quest at 156–186):
+  // the banner used to sit on top of them and hide the goal.
+  ctx.roundRect((VIEW_WIDTH - w) / 2, 200, w, 44, 10);
   ctx.fill();
   ctx.fillStyle = '#ffd678';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(feedback.banner, VIEW_WIDTH / 2, 155);
+  ctx.fillText(feedback.banner, VIEW_WIDTH / 2, 223);
   ctx.restore();
 }
 

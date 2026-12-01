@@ -60,6 +60,9 @@ export const RECIPES = {
   brazier: { cost: { stone: 5, ember: 3 }, light: 430, warm: 380, label: 'Brazier' },
   roast: { cost: { venison: 1 }, label: 'Roast meal' },
   grilled: { cost: { fish: 1 }, label: 'Grilled fish' },
+  // A lantern is the mid-game portable light: a storm-glass lamp that
+  // walks with the keeper, brighter and warmer than a torch.
+  lantern: { cost: { wood: 2, ember: 1 }, light: 260, warm: 230, label: 'Lantern' },
 };
 
 // A deer: grazes by day, flees when approached, and a spear brings it
@@ -135,4 +138,5 @@ export const SCORE = {
   perGather: 2,
   perDeer: 30,
   perFish: 15,
+  perQuest: 30,
 };

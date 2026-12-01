@@ -6,6 +6,7 @@ import { INVENTORY_SLOTS } from './gather.js';
 import { dayLabel, phaseOf, skyDial } from './daynight.js';
 import { drawBanner } from './feedback.js';
 import { objectiveLine } from './objective.js';
+import { questLine } from './quests.js';
 
 export const SCREEN_TITLE = 'title';
 export const SCREEN_PLAY = 'play';
@@ -206,7 +207,7 @@ function bar(ctx, x, y, w, h, value, max, fill, label) {
   ctx.roundRect(x, y, Math.max(0, (w * value) / max), h, 4);
   ctx.fill();
   ctx.fillStyle = '#fff';
-  ctx.font = 'bold 13px system-ui, sans-serif';
+  ctx.font = 'bold 16px system-ui, sans-serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillText(label, x + 8, y + h / 2 + 0.5);
@@ -266,29 +267,29 @@ export function createHud(canvas) {
 
   function drawInventory(state) {
     const slots = INVENTORY_SLOTS;
-    const w = 58;
+    const w = 62;
     const gap = 8;
     const total = slots.length * w + (slots.length - 1) * gap;
     let x = (1280 - total) / 2;
-    const y = 720 - 66;
-    ctx.font = 'bold 12px system-ui, sans-serif';
+    const y = 720 - 78;
+    ctx.font = 'bold 14px system-ui, sans-serif';
     for (const slot of slots) {
       ctx.fillStyle = 'rgba(10,14,24,0.72)';
       ctx.beginPath();
-      ctx.roundRect(x, y, w, 52, 8);
+      ctx.roundRect(x, y, w, 66, 8);
       ctx.fill();
       ctx.strokeStyle = 'rgba(255,255,255,0.25)';
       ctx.lineWidth = 1.5;
       ctx.stroke();
-      SLOT_ICONS[slot.key].draw(ctx, x + w / 2, y + 20);
+      SLOT_ICONS[slot.key].draw(ctx, x + w / 2, y + 22);
       ctx.fillStyle = '#fff';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(String(state.inventory[slot.key]), x + w / 2, y + 42);
-      ctx.fillStyle = 'rgba(255,255,255,0.7)';
-      ctx.font = '10px system-ui, sans-serif';
-      ctx.fillText(slot.label, x + w / 2, y + 8);
+      ctx.font = 'bold 14px system-ui, sans-serif';
+      ctx.fillText(String(state.inventory[slot.key]), x + w / 2, y + 44);
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
       ctx.font = 'bold 12px system-ui, sans-serif';
+      ctx.fillText(slot.label, x + w / 2, y + 58);
       x += w + gap;
     }
     // Tools above the inventory.
@@ -317,6 +318,7 @@ export function createHud(canvas) {
       { key: 'wall', hotkey: 'G', cost: '4 wood', desc: 'blocks wolves' },
       { key: 'trap', hotkey: 'R', cost: '3 wood · 2 stone', desc: 'hurts wolves' },
       { key: 'torch', hotkey: 'T', cost: '2 wood · 1 ember', desc: 'portable light' },
+      { key: 'lantern', hotkey: 'L', cost: '2 wood · 1 ember', desc: 'walks with you' },
       { key: 'meal', hotkey: 'M', cost: '2 berries · near fire', desc: '+42 hunger' },
       { key: 'roast', hotkey: 'M', cost: '1 venison · near fire', desc: '+60 hunger' },
       { key: 'grilled', hotkey: 'M', cost: '1 fish · near fire', desc: '+50 hunger' },
@@ -336,7 +338,9 @@ export function createHud(canvas) {
       const recipe = RECIPES[row.key];
       const affordable = row.key === 'torch'
         ? !state.player.hasTorch && state.inventory.wood >= 2 && state.inventory.ember >= 1
-        : row.key === 'meal'
+        : row.key === 'lantern'
+          ? !state.player.hasLantern && state.inventory.wood >= 2 && state.inventory.ember >= 1
+          : row.key === 'meal'
           ? state.inventory.berries >= 2
           : row.key === 'roast'
             ? state.inventory.venison >= 1
@@ -361,8 +365,8 @@ export function createHud(canvas) {
 
   function drawTopBar(state) {
     const p = state.player;
-    bar(ctx, 16, 16, 260, 20, p.health, 100, p.health < 30 ? '#e14b5a' : '#5ec96a', `♥ ${Math.ceil(p.health)}`);
-    bar(ctx, 16, 44, 260, 20, p.hunger, 100, p.hunger < 30 ? '#e0a03c' : '#e0b13c', `🍖 ${Math.ceil(p.hunger)}`);
+    bar(ctx, 16, 16, 300, 26, p.health, 100, p.health < 30 ? '#e14b5a' : '#5ec96a', `HP ${Math.ceil(p.health)}`);
+    bar(ctx, 16, 48, 300, 26, p.hunger, 100, p.hunger < 30 ? '#e0a03c' : '#e0b13c', `HUNGER ${Math.ceil(p.hunger)}`);
     drawClock(state, 640, 46);
     ctx.textAlign = 'right';
     ctx.fillStyle = '#fff';
@@ -374,17 +378,27 @@ export function createHud(canvas) {
     ctx.fillText(`Wolves driven off ${state.wolvesDriven} · Built ${state.structures.length}`, 1264, 46);
     ctx.fillText(state.audioMuted ? 'Sound off (N)' : 'Sound on (N)', 1264, 64);
     // The objective line, centred under the clock: the goal of the
-    // game, readable at a glance from any screenshot.
+    // game, readable at a glance from any screenshot. Bigger and
+    // bolder than before, with the day's quest on its own line under it.
     const objective = objectiveLine(state);
-    ctx.font = 'bold 15px system-ui, sans-serif';
-    const ow = ctx.measureText(objective).width + 28;
+    ctx.font = 'bold 18px system-ui, sans-serif';
+    const ow = ctx.measureText(objective).width + 32;
     ctx.fillStyle = 'rgba(10,14,24,0.78)';
     ctx.beginPath();
-    ctx.roundRect((1280 - ow) / 2, 118, ow, 28, 8);
+    ctx.roundRect((1280 - ow) / 2, 116, ow, 34, 8);
     ctx.fill();
     ctx.fillStyle = '#ffd678';
     ctx.textAlign = 'center';
-    ctx.fillText(objective, 640, 133);
+    ctx.fillText(objective, 640, 134);
+    const quest = questLine(state);
+    ctx.font = 'bold 15px system-ui, sans-serif';
+    const qw = ctx.measureText(quest).width + 32;
+    ctx.fillStyle = 'rgba(10,14,24,0.78)';
+    ctx.beginPath();
+    ctx.roundRect((1280 - qw) / 2, 156, qw, 30, 8);
+    ctx.fill();
+    ctx.fillStyle = quest.startsWith('✓') ? '#8aff9a' : '#ffe1a0';
+    ctx.fillText(quest, 640, 172);
   }
 
   function drawMessage(state) {
@@ -411,7 +425,7 @@ export function createHud(canvas) {
       ctx.font = '13px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const text = 'WASD move · Click to chop / gather / fight · E eat or fish at the pond · F campfire · U brazier · G wall · R trap · B bandage · H heal · Space roll';
+      const text = 'WASD move · Click to chop / gather / fight · E eat or fish at the pond · F campfire · U brazier · G wall · R trap · B bandage · L lantern · H heal · Space roll';
       const w = ctx.measureText(text).width + 24;
       ctx.beginPath();
       ctx.roundRect((1280 - w) / 2, 720 - 146, w, 26, 8);
@@ -456,7 +470,7 @@ export function createHud(canvas) {
         'Gather by day. Build by dusk. Hold the fire at night.',
         'Survive 5 days — the vale endures, or it goes dark.',
         '',
-        'WASD move · Click chop / gather / fight · E eat · F campfire · G wall · R trap · B bandage · Space roll',
+        'WASD move · Click chop / gather / fight · E eat · F campfire · G wall · R trap · B bandage · L lantern · Space roll',
         'Press Space or click to begin.',
       ], '#ffb347');
       return;

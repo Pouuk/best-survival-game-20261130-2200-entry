@@ -10,7 +10,7 @@ import { createRandom } from './random.js';
 import { generateWorld } from './world.js';
 import {
   ACTION_BUILD_BRAZIER, ACTION_BUILD_FIRE, ACTION_BUILD_TRAP, ACTION_BUILD_WALL, ACTION_CONFIRM, ACTION_COOK,
-  ACTION_CRAFT_BANDAGE, ACTION_CRAFT_TORCH, ACTION_EAT, ACTION_INTERACT, ACTION_MUTE,
+  ACTION_CRAFT_BANDAGE, ACTION_CRAFT_LANTERN, ACTION_CRAFT_TORCH, ACTION_EAT, ACTION_INTERACT, ACTION_MUTE,
   ACTION_PAUSE, ACTION_ROLL, ACTION_TOOL_1, ACTION_TOOL_2, ACTION_TOOL_3, ACTION_USE_BANDAGE,
   createInput,
 } from './input.js';
@@ -32,6 +32,8 @@ import { createAudio } from './audio.js';
 import { createRenderer } from './render.js';
 import { SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE, SCREEN_WIN, createHud } from './hud.js';
 import { objectiveLine } from './objective.js';
+import { QUEST_REWARD_EMBER, createQuests, questLine, stepQuests } from './quests.js';
+import { craftLantern, lanternLight } from './lantern.js';
 import { stageShot } from './shots.js';
 
 /** The longest frame the loop catches up on; a longer stall is dropped. */
@@ -64,6 +66,7 @@ function createGame(seedValue) {
     fishing: createFishing(),
     build: createBuildState(),
     traps: createTraps(),
+    quests: createQuests(),
     feedback: createFeedback(),
     weather: createWeather(),
     prevPhase: 'day',
@@ -98,6 +101,10 @@ function lightsOf(s) {
     else if (structure.kind === 'brazier') lights.push({ x: structure.x, y: structure.y, radius: RECIPES.brazier.light, warm: RECIPES.brazier.warm });
   }
   if (s.player.hasTorch) lights.push({ x: s.player.x, y: s.player.y, radius: RECIPES.torch.light, warm: RECIPES.torch.warm });
+  if (s.player.hasLantern) {
+    const lantern = lanternLight();
+    lights.push({ x: s.player.x, y: s.player.y, radius: lantern.light, warm: lantern.warm });
+  }
   return lights;
 }
 
@@ -184,6 +191,12 @@ function stepSim(s, dt) {
   const fireNear = nearFire(s);
   if (s.screen === SCREEN_PLAY) {
     stepVitals(s.player, dt, fireNear, night);
+    // A finished quest pays its ember the moment it reads as done.
+    if (stepQuests(s)) {
+      audio.pickup();
+      addFloater(s, s.player.x, s.player.y - 26, `+${QUEST_REWARD_EMBER} ember — quest done!`, '#8aff9a');
+      flashMessage(s.build, 'Quest done! +2 ember.');
+    }
     // Walls shove wolves back.
     for (const wolf of s.pack.wolves) {
       if (wolf.dead) continue;
@@ -473,6 +486,15 @@ function handleActions(s, input) {
       flashMessage(s.build, 'A torch needs 2 wood + 1 ember.');
     }
   }
+  if (actions & ACTION_CRAFT_LANTERN) {
+    if (s.player.hasLantern) flashMessage(s.build, 'You already carry a lantern.');
+    else if (craftLantern(s.player, s.inventory)) {
+      audio.build();
+      flashMessage(s.build, 'Lantern crafted — its light walks with you.');
+    } else {
+      flashMessage(s.build, 'A lantern needs 2 wood + 1 ember.');
+    }
+  }
   if (actions & ACTION_COOK) {
     const cooked = cookMeal(s.inventory, nearFire(s));
     if (cooked) {
@@ -575,6 +597,12 @@ window.__emberkeep = {
   },
   objective() {
     return objectiveLine(state);
+  },
+  quest() {
+    return questLine(state);
+  },
+  lantern() {
+    return state.player.hasLantern;
   },
 };
 

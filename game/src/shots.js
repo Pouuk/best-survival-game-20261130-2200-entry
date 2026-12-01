@@ -128,7 +128,9 @@ export function stageShot(name, state, step) {
     state.player.health = 72;
     state.player.hunger = 58;
     state.player.hasTorch = true;
+    state.player.hasLantern = true;
     state.player.tool = 'torch';
+    state.deerHunted = 1; // day 2's quest reads as done in this frame
     Object.assign(state.inventory, { wood: 9, stone: 6, berries: 5, ember: 5, fiber: 2, meals: 1, bandages: 1, venison: 1, fish: 1 });
     putPlayerNear(state, shrine.x + 40, shrine.y + 90);
     addCampfire(state, shrine.x - 60, shrine.y + 60);
@@ -191,10 +193,13 @@ export function stageShot(name, state, step) {
     state.player.health = 26;
     state.player.hunger = 41;
     state.player.hasTorch = true;
+    state.player.hasLantern = true;
     state.player.tool = 'spear';
     Object.assign(state.inventory, { wood: 7, stone: 5, berries: 2, ember: 4, fiber: 1, meals: 1, bandages: 1, venison: 2, fish: 1 });
     putPlayerNear(state, shrine.x - 40, shrine.y + 80);
     addCampfire(state, shrine.x - 130, shrine.y + 30);
+    // Day 3's quest — a brazier already raised — reads as done here.
+    addBrazier(state, shrine.x - 220, shrine.y - 80);
     addWall(state, shrine.x + 90, shrine.y + 140);
     addTrap(state, shrine.x + 40, shrine.y + 160);
     addDeer(state, shrine.x + 320, shrine.y - 60);
@@ -232,6 +237,7 @@ export function stageShot(name, state, step) {
   state.clock.time = 38;
   state.player.health = 100;
   state.player.hunger = 88;
+  state.player.hasLantern = true; // the cover: the keeper walks with a lantern
   Object.assign(state.inventory, { wood: 6, stone: 2, berries: 4, ember: 1, fiber: 2, meals: 0, bandages: 0, venison: 1, fish: 1 });
   const pond = state.world.pond;
   addCampfire(state, pond.x + 150, pond.y - 110);

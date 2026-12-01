@@ -561,6 +561,17 @@ export function createRenderer(canvas) {
     ctx.beginPath();
     ctx.ellipse(0, 14, 14, 5, 0, 0, Math.PI * 2);
     ctx.fill();
+    // At night the keeper carries a faint ember halo, so the player
+    // always pops against the dark ground instead of sinking into it.
+    if (darkness(state.clock) > 0.35) {
+      const halo = ctx.createRadialGradient(0, 0, 4, 0, 0, 36);
+      halo.addColorStop(0, 'rgba(255,190,100,0.32)');
+      halo.addColorStop(1, 'rgba(255,190,100,0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(0, 0, 36, 0, Math.PI * 2);
+      ctx.fill();
+    }
     // Cloak.
     ctx.fillStyle = p.hurtFlash > 0 ? '#e8e8e8' : '#c65b3c';
     ctx.beginPath();
@@ -632,6 +643,23 @@ export function createRenderer(canvas) {
       ctx.fill();
     }
     ctx.restore();
+    // The lantern hangs at the belt: a storm-glass lamp with a warm
+    // core, swinging gently as the keeper walks.
+    if (p.hasLantern) {
+      ctx.fillStyle = '#3a2c18';
+      ctx.beginPath();
+      ctx.roundRect(-21, 2, 9, 12, 2);
+      ctx.fill();
+      const lfl = 3 + Math.sin(state.time * 9 + 1) * 0.8;
+      ctx.fillStyle = '#ffb347';
+      ctx.beginPath();
+      ctx.arc(-16.5, 8, lfl, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffe1a0';
+      ctx.beginPath();
+      ctx.arc(-16.5, 8, lfl * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -716,6 +744,9 @@ export function createRenderer(canvas) {
     }
     if (state.player.hasTorch) {
       holes.push({ x: state.player.x - cam.x, y: state.player.y - cam.y, r: 190 });
+    }
+    if (state.player.hasLantern) {
+      holes.push({ x: state.player.x - cam.x, y: state.player.y - cam.y, r: RECIPES.lantern.light });
     }
     for (const hole of holes) {
       const flick = 1 + Math.sin(state.time * 9 + hole.x) * 0.05;
