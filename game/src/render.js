@@ -47,7 +47,7 @@ export function createRenderer(canvas) {
 
   function drawGround(cam, state) {
     const night = isNight(state.clock);
-    ctx.fillStyle = night ? '#3d5a34' : '#79a854';
+    ctx.fillStyle = night ? '#47683c' : '#7fb25a';
     ctx.fillRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
     const tile = 120;
     const x0 = Math.max(0, Math.floor(cam.x / tile));
@@ -58,12 +58,12 @@ export function createRenderer(canvas) {
       for (let tx = x0; tx < x1; tx += 1) {
         const h = hash2(tx, ty);
         if (h < 0.22) {
-          ctx.fillStyle = night ? '#46663c' : '#86b45e';
+          ctx.fillStyle = night ? '#4f7044' : '#8cb964';
           ctx.beginPath();
           ctx.ellipse(tx * tile + 60 - cam.x, ty * tile + 60 - cam.y, 46 + h * 40, 30 + h * 26, h * 2, 0, Math.PI * 2);
           ctx.fill();
         } else if (h > 0.9) {
-          ctx.fillStyle = night ? '#54743f' : '#93c168';
+          ctx.fillStyle = night ? '#5d7d48' : '#99c76e';
           for (let b = 0; b < 4; b += 1) {
             const bx = tx * tile + hash2(tx * 7 + b, ty) * tile;
             const by = ty * tile + hash2(tx, ty * 5 + b) * tile;
@@ -74,7 +74,7 @@ export function createRenderer(canvas) {
     }
     // Worn dirt around the shrine.
     const shrine = state.world.shrine;
-    ctx.fillStyle = night ? '#6b5a41' : '#b59a6b';
+    ctx.fillStyle = night ? '#75644a' : '#bfa474';
     ctx.beginPath();
     ctx.ellipse(shrine.x - cam.x, shrine.y - cam.y, 150, 110, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -92,7 +92,7 @@ export function createRenderer(canvas) {
         const py = ty * dtile + hash2(tx * 7, ty) * dtile - cam.y;
         if (h < 0.34) {
           // A grass tuft: three blades leaning with the wind.
-          ctx.strokeStyle = night ? '#4c6b3a' : '#5da244';
+          ctx.strokeStyle = night ? '#557540' : '#63a94a';
           ctx.lineWidth = 2;
           for (let b = -1; b <= 1; b += 1) {
             ctx.beginPath();
@@ -102,7 +102,7 @@ export function createRenderer(canvas) {
           }
         } else if (h < 0.42) {
           // A wildflower: a dot of colour on a thin stem.
-          ctx.strokeStyle = night ? '#5a7a4a' : '#4c8a3a';
+          ctx.strokeStyle = night ? '#648450' : '#529640';
           ctx.lineWidth = 1.5;
           ctx.beginPath();
           ctx.moveTo(px, py);
@@ -136,11 +136,11 @@ export function createRenderer(canvas) {
   function drawPond(cam, state) {
     const pond = state.world.pond;
     const night = isNight(state.clock);
-    ctx.fillStyle = night ? '#1d3a52' : '#4d8fb5';
+    ctx.fillStyle = night ? '#23435e' : '#5397bd';
     ctx.beginPath();
     ctx.ellipse(pond.x - cam.x, pond.y - cam.y, pond.rx, pond.ry, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = night ? '#2a4d6b' : '#6fb0d4';
+    ctx.fillStyle = night ? '#31597a' : '#77b8dc';
     ctx.beginPath();
     ctx.ellipse(pond.x - cam.x, pond.y - cam.y, pond.rx * 0.78, pond.ry * 0.7, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -167,7 +167,7 @@ export function createRenderer(canvas) {
     drawPondReeds(ctx, cam, state, night);
     // Sunlight shimmering across the water.
     const shim = Math.sin(state.time * 0.9) * 0.5 + 0.5;
-    ctx.strokeStyle = `rgba(255,240,180,${night ? 0.05 : 0.16 + shim * 0.1})`;
+    ctx.strokeStyle = `rgba(255,240,180,${night ? 0.08 : 0.16 + shim * 0.1})`;
     ctx.lineWidth = 2;
     for (let i = 0; i < 4; i += 1) {
       const sx = pond.x - cam.x - pond.rx * 0.5 + i * pond.rx * 0.33;
@@ -912,8 +912,8 @@ export function createRenderer(canvas) {
     for (const hole of holes) {
       const flick = flameFlicker(state.time, hole.x);
       const grad = lightCtx.createRadialGradient(hole.x, hole.y, 10, hole.x, hole.y, hole.r * flick);
-      grad.addColorStop(0, 'rgba(0,0,0,0.96)');
-      grad.addColorStop(0.6, 'rgba(0,0,0,0.55)');
+      grad.addColorStop(0, 'rgba(0,0,0,0.94)');
+      grad.addColorStop(0.6, 'rgba(0,0,0,0.48)');
       grad.addColorStop(1, 'rgba(0,0,0,0)');
       lightCtx.fillStyle = grad;
       lightCtx.beginPath();
@@ -927,7 +927,7 @@ export function createRenderer(canvas) {
     ctx.globalCompositeOperation = 'lighter';
     for (const hole of holes) {
       const grad = ctx.createRadialGradient(hole.x, hole.y, 8, hole.x, hole.y, hole.r * 0.7);
-      grad.addColorStop(0, 'rgba(255,160,60,0.20)');
+      grad.addColorStop(0, 'rgba(255,160,60,0.26)');
       grad.addColorStop(1, 'rgba(255,160,60,0)');
       ctx.fillStyle = grad;
       ctx.beginPath();
@@ -1009,10 +1009,10 @@ export function createRenderer(canvas) {
       ctx.fillStyle = fogGrad;
       ctx.fillRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
     }
-    // Vignette.
+    // Vignette (softened in the v5-fix: 0.20, was 0.28).
     const vig = ctx.createRadialGradient(VIEW_WIDTH / 2, VIEW_HEIGHT / 2, VIEW_HEIGHT * 0.42, VIEW_WIDTH / 2, VIEW_HEIGHT / 2, VIEW_HEIGHT * 0.95);
     vig.addColorStop(0, 'rgba(0,0,0,0)');
-    vig.addColorStop(1, 'rgba(0,0,0,0.28)');
+    vig.addColorStop(1, 'rgba(0,0,0,0.20)');
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
   }

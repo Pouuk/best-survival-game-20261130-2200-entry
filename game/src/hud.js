@@ -6,7 +6,7 @@ import { INVENTORY_SLOTS } from './gather.js';
 import { dayLabel, phaseOf, skyDial } from './daynight.js';
 import { drawBanner } from './feedback.js';
 import { objectiveLine } from './objective.js';
-import { questLine } from './quests.js';
+import { questLine, QUEST_REWARD_EMBER, questDone, questForDay } from './quests.js';
 
 export const SCREEN_TITLE = 'title';
 export const SCREEN_PLAY = 'play';
@@ -439,8 +439,37 @@ export function createHud(canvas) {
     ctx.beginPath();
     ctx.roundRect((1280 - qw) / 2, 156, qw, 30, 8);
     ctx.fill();
-    ctx.fillStyle = quest.startsWith('✓') ? '#8aff9a' : '#ffe1a0';
-    ctx.fillText(quest, 640, 172);
+    // The done state lives INSIDE the pill, in the same dark panel +
+    // cream text as the objective: a small soft-green check, the quest
+    // label dimmed and struck through, the reward in cream. Never a
+    // bright floating line over the world.
+    if (questDone(state)) {
+      const q = questForDay(state.clock.day);
+      const check = '✓ ';
+      const label = q.label;
+      const tail = ` — done · +${QUEST_REWARD_EMBER} ember`;
+      const cw = ctx.measureText(check).width;
+      const lw = ctx.measureText(label).width;
+      const tw = ctx.measureText(tail).width;
+      const x0 = 640 - (cw + lw + tw) / 2;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#7cc98a';
+      ctx.fillText(check, x0, 172);
+      ctx.fillStyle = 'rgba(255,225,160,0.6)';
+      ctx.fillText(label, x0 + cw, 172);
+      ctx.strokeStyle = 'rgba(255,225,160,0.6)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x0 + cw, 172);
+      ctx.lineTo(x0 + cw + lw, 172);
+      ctx.stroke();
+      ctx.fillStyle = '#ffe1a0';
+      ctx.fillText(tail, x0 + cw + lw, 172);
+      ctx.textAlign = 'center';
+    } else {
+      ctx.fillStyle = '#ffe1a0';
+      ctx.fillText(quest, 640, 172);
+    }
   }
 
   function drawMessage(state) {

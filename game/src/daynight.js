@@ -36,12 +36,15 @@ export function isNight(clock) {
 }
 
 // 0 at noon, 1 at midnight: how dark the world is right now.
+// Lifted a touch in the v5-fix (Bos: "terangin dkit"): night peaks
+// at 0.68 instead of 0.80 and the day floor sits at 0.05, so the
+// night reads brighter but still clearly night.
 export function darkness(clock) {
   const t = clock.time;
-  if (t < DAY_LENGTH - 8) return 0.08;
-  if (t < DAY_LENGTH) return 0.08 + ((t - (DAY_LENGTH - 8)) / 8) * 0.5;
-  if (t < DAY_LENGTH + NIGHT_LENGTH - 8) return 0.58 + 0.22 * Math.sin(((t - DAY_LENGTH) / (NIGHT_LENGTH - 8)) * Math.PI);
-  return 0.58 - ((t - (DAY_LENGTH + NIGHT_LENGTH - 8)) / 8) * 0.5;
+  if (t < DAY_LENGTH - 8) return 0.05;
+  if (t < DAY_LENGTH) return 0.05 + ((t - (DAY_LENGTH - 8)) / 8) * 0.45;
+  if (t < DAY_LENGTH + NIGHT_LENGTH - 8) return 0.50 + 0.18 * Math.sin(((t - DAY_LENGTH) / (NIGHT_LENGTH - 8)) * Math.PI);
+  return 0.50 - ((t - (DAY_LENGTH + NIGHT_LENGTH - 8)) / 8) * 0.45;
 }
 
 // Position of the sun (day) or moon (night) on the HUD clock dial, 0..1.

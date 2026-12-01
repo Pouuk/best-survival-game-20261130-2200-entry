@@ -115,11 +115,11 @@ export function drawDecorGround(ctx, cam, state, night) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(p.rot);
-    ctx.fillStyle = night ? '#6b5a41' : '#b59a6b';
+    ctx.fillStyle = night ? '#75644a' : '#bfa474';
     ctx.beginPath();
     ctx.ellipse(0, 0, p.rx, p.ry, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = night ? '#7d6b4d' : '#c4ab7d';
+    ctx.fillStyle = night ? '#87764f' : '#c4ab7d';
     ctx.beginPath();
     ctx.ellipse(0, 0, p.rx * 0.62, p.ry * 0.6, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -130,11 +130,11 @@ export function drawDecorGround(ctx, cam, state, night) {
     const x = p.x - cam.x;
     const y = p.y - cam.y;
     if (x < -20 || x > 1300 || y < -20 || y > 740) continue;
-    ctx.fillStyle = night ? '#5c6068' : '#9a9da6';
+    ctx.fillStyle = night ? '#686c74' : '#9a9da6';
     ctx.beginPath();
     ctx.ellipse(x, y, p.r, p.r * 0.7, 0.3, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = night ? '#7a7e88' : '#c2c5cc';
+    ctx.fillStyle = night ? '#868a94' : '#c2c5cc';
     ctx.beginPath();
     ctx.ellipse(x - p.r * 0.25, y - p.r * 0.3, p.r * 0.45, p.r * 0.3, 0.3, 0, Math.PI * 2);
     ctx.fill();
@@ -144,7 +144,7 @@ export function drawDecorGround(ctx, cam, state, night) {
     const x = p.x - cam.x;
     const y = p.y - cam.y;
     if (x < -60 || x > 1340 || y < -40 || y > 760) continue;
-    ctx.fillStyle = night ? 'rgba(90,130,170,0.5)' : 'rgba(160,200,230,0.55)';
+    ctx.fillStyle = night ? 'rgba(100,140,180,0.5)' : 'rgba(160,200,230,0.55)';
     ctx.beginPath();
     ctx.ellipse(x, y, p.rx, p.ry, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -163,11 +163,11 @@ export function drawDecorGround(ctx, cam, state, night) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(log.angle);
-    ctx.fillStyle = night ? '#4a3a26' : '#7a5a38';
+    ctx.fillStyle = night ? '#54432c' : '#7a5a38';
     ctx.beginPath();
     ctx.roundRect(-log.len / 2, -8, log.len, 16, 7);
     ctx.fill();
-    ctx.strokeStyle = night ? '#3a2c1c' : '#5c4426';
+    ctx.strokeStyle = night ? '#443522' : '#5c4426';
     ctx.lineWidth = 1.5;
     for (let i = -1; i <= 1; i += 1) {
       ctx.beginPath();
@@ -175,11 +175,11 @@ export function drawDecorGround(ctx, cam, state, night) {
       ctx.lineTo(log.len / 2 - 6, i * 5);
       ctx.stroke();
     }
-    ctx.fillStyle = night ? '#8a7a5c' : '#d9c49a';
+    ctx.fillStyle = night ? '#948468' : '#d9c49a';
     ctx.beginPath();
     ctx.arc(-log.len / 2, 0, 8, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = night ? '#6b5a41' : '#a8895f';
+    ctx.strokeStyle = night ? '#75644a' : '#a8895f';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.arc(-log.len / 2, 0, 5, 0, Math.PI * 2);
@@ -200,7 +200,7 @@ export function drawPondReeds(ctx, cam, state, night) {
     const y = r.y - cam.y;
     if (x < -20 || x > 1300 || y < -60 || y > 760) continue;
     const sway = Math.sin(state.time * 1.4 + r.phase) * 3;
-    ctx.strokeStyle = night ? '#3a5a30' : '#4c8a3a';
+    ctx.strokeStyle = night ? '#446638' : '#4c8a3a';
     ctx.lineWidth = 2.5;
     for (let b = -1; b <= 1; b += 1) {
       ctx.beginPath();
@@ -208,7 +208,7 @@ export function drawPondReeds(ctx, cam, state, night) {
       ctx.quadraticCurveTo(x + b * 5 + sway * 0.4, y - r.h * 0.6, x + b * 6 + sway, y - r.h);
       ctx.stroke();
     }
-    ctx.fillStyle = night ? '#6b5a41' : '#8a6a42';
+    ctx.fillStyle = night ? '#75644a' : '#8a6a42';
     ctx.beginPath();
     ctx.ellipse(x + sway, y - r.h - 3, 3, 6, 0.1, 0, Math.PI * 2);
     ctx.fill();
@@ -217,12 +217,12 @@ export function drawPondReeds(ctx, cam, state, night) {
     const x = l.x - cam.x;
     const y = l.y - cam.y;
     if (x < -30 || x > 1310 || y < -30 || y > 750) continue;
-    ctx.fillStyle = night ? '#2f6b2a' : '#3f8a34';
+    ctx.fillStyle = night ? '#3a7834' : '#3f8a34';
     ctx.beginPath();
     ctx.ellipse(x, y, l.r, l.r * 0.62, 0.2, 0, Math.PI * 2);
     ctx.fill();
     // The notch cut out of every pad.
-    ctx.fillStyle = night ? '#1d3a52' : '#4d8fb5';
+    ctx.fillStyle = night ? '#23435e' : '#4d8fb5';
     ctx.beginPath();
     ctx.moveTo(x, y);
     ctx.lineTo(x + l.r * 0.9, y - l.r * 0.35);

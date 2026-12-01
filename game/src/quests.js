@@ -37,12 +37,14 @@ export function questDone(state) {
 }
 
 // The HUD line: "Quest: Build a campfire (0/1)" or, once done,
-// "✓ Quest done: Build a campfire (+2 ember)".
+// "✓ Build a campfire — done · +2 ember". The check and the reward
+// are part of the pill's own text — the done state lives inside the
+// HUD panel, never as a floating label over the world.
 export function questLine(state) {
   const quest = questForDay(state.clock.day);
   const progress = Math.min(questProgress(state), quest.target);
   const done = progress >= quest.target || state.quests.done[state.clock.day];
-  if (done) return `✓ Quest done: ${quest.label} (+${QUEST_REWARD_EMBER} ember)`;
+  if (done) return `✓ ${quest.label} — done · +${QUEST_REWARD_EMBER} ember`;
   return `Quest: ${quest.label} (${progress}/${quest.target})`;
 }
 

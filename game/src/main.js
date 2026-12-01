@@ -195,10 +195,12 @@ function stepSim(s, dt) {
   if (s.screen === SCREEN_PLAY) {
     stepVitals(s.player, dt, fireNear, night);
     // A finished quest pays its ember the moment it reads as done.
+    // The reward rides a plain ember floater (same as wolf ember
+    // drops); the done state itself lives in the HUD quest pill.
     if (stepQuests(s)) {
       audio.pickup();
-      addFloater(s, s.player.x, s.player.y - 26, `+${QUEST_REWARD_EMBER} ember — quest done!`, '#8aff9a');
-      flashMessage(s.build, 'Quest done! +2 ember.');
+      addFloater(s, s.player.x, s.player.y - 26, `+${QUEST_REWARD_EMBER} ember`, '#ffb347');
+      flashMessage(s.build, 'Quest complete · +2 ember.');
     }
     // Walls shove wolves back.
     for (const wolf of s.pack.wolves) {
