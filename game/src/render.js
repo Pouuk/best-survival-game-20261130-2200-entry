@@ -2,7 +2,7 @@
 // wolves, firelight and weather — all procedural canvas art, no images.
 // The camera follows the player with a small look-ahead toward the mouse,
 // so the danger stays on screen.
-import { VIEW_HEIGHT, VIEW_WIDTH, WORLD_HEIGHT, WORLD_WIDTH } from './config.js';
+import { RECIPES, VIEW_HEIGHT, VIEW_WIDTH, WORLD_HEIGHT, WORLD_WIDTH } from './config.js';
 import { darkness, isNight, phaseOf } from './daynight.js';
 import { drawLowHealthVignette, drawThreatArrows } from './feedback.js';
 import { drawWetSheen } from './weather.js';
@@ -75,6 +75,56 @@ export function createRenderer(canvas) {
     ctx.beginPath();
     ctx.ellipse(shrine.x - cam.x, shrine.y - cam.y, 150, 110, 0, 0, Math.PI * 2);
     ctx.fill();
+    // Ground dressing: grass tufts, wildflowers and mushrooms, placed
+    // by the same tile hash so the valley never changes between visits.
+    const dtile = 90;
+    const dx0 = Math.max(0, Math.floor(cam.x / dtile));
+    const dy0 = Math.max(0, Math.floor(cam.y / dtile));
+    const dx1 = Math.min(Math.ceil(WORLD_WIDTH / dtile), Math.ceil((cam.x + VIEW_WIDTH) / dtile));
+    const dy1 = Math.min(Math.ceil(WORLD_HEIGHT / dtile), Math.ceil((cam.y + VIEW_HEIGHT) / dtile));
+    for (let ty = dy0; ty < dy1; ty += 1) {
+      for (let tx = dx0; tx < dx1; tx += 1) {
+        const h = hash2(tx * 3 + 11, ty * 5 + 7);
+        const px = tx * dtile + hash2(tx, ty * 3) * dtile - cam.x;
+        const py = ty * dtile + hash2(tx * 7, ty) * dtile - cam.y;
+        if (h < 0.34) {
+          // A grass tuft: three blades leaning with the wind.
+          ctx.strokeStyle = night ? '#4c6b3a' : '#5da244';
+          ctx.lineWidth = 2;
+          for (let b = -1; b <= 1; b += 1) {
+            ctx.beginPath();
+            ctx.moveTo(px + b * 4, py);
+            ctx.quadraticCurveTo(px + b * 5, py - 6, px + b * 7, py - 10);
+            ctx.stroke();
+          }
+        } else if (h < 0.42) {
+          // A wildflower: a dot of colour on a thin stem.
+          ctx.strokeStyle = night ? '#5a7a4a' : '#4c8a3a';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          ctx.lineTo(px, py - 8);
+          ctx.stroke();
+          ctx.fillStyle = h < 0.38 ? '#e8e4f5' : '#f2c14e';
+          ctx.beginPath();
+          ctx.arc(px, py - 10, 3, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (h < 0.46) {
+          // A mushroom under the trees: a red cap on a pale stem.
+          ctx.fillStyle = '#e8e4d8';
+          ctx.fillRect(px - 2, py - 6, 4, 7);
+          ctx.fillStyle = '#c65b3c';
+          ctx.beginPath();
+          ctx.arc(px, py - 6, 6, Math.PI, 0);
+          ctx.fill();
+          ctx.fillStyle = '#fff';
+          ctx.beginPath();
+          ctx.arc(px - 2, py - 8, 1.4, 0, Math.PI * 2);
+          ctx.arc(px + 2, py - 9, 1.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
   }
 
   function drawPond(cam, state) {
@@ -95,6 +145,58 @@ export function createRenderer(canvas) {
       ctx.beginPath();
       ctx.ellipse(pond.x - cam.x, pond.y - cam.y + (i - 1) * 34, pond.rx * (0.3 + i * 0.18) + wob, 8, 0, 0, Math.PI * 2);
       ctx.stroke();
+    }
+    // Sunlight shimmering across the water.
+    const shim = Math.sin(state.time * 0.9) * 0.5 + 0.5;
+    ctx.strokeStyle = `rgba(255,240,180,${night ? 0.05 : 0.16 + shim * 0.1})`;
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 4; i += 1) {
+      const sx = pond.x - cam.x - pond.rx * 0.5 + i * pond.rx * 0.33;
+      const sy = pond.y - cam.y - pond.ry * 0.3 + Math.sin(state.time * 1.2 + i * 1.7) * 8;
+      ctx.beginPath();
+      ctx.moveTo(sx - 18, sy);
+      ctx.lineTo(sx + 18, sy);
+      ctx.stroke();
+    }
+    // The bobber, while a line is in the water.
+    if (state.fishing && state.fishing.mode !== 'idle') {
+      const bob = state.fishing.mode === 'bite' ? Math.sin(state.time * 18) * 3 : 0;
+      ctx.fillStyle = '#e14b5a';
+      ctx.beginPath();
+      ctx.arc(state.fishing.castX - cam.x, state.fishing.castY - cam.y + bob, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(state.fishing.castX - cam.x, state.fishing.castY - cam.y + bob - 2, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(state.fishing.castX - cam.x, state.fishing.castY - cam.y, 12 + Math.sin(state.time * 4) * 3, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // Fish leaping out of the pond, mid-arc.
+    if (state.fishing) {
+      for (const jump of state.fishing.jumps) {
+        const arc = Math.sin((jump.t / jump.maxT) * Math.PI);
+        const jx = jump.x - cam.x;
+        const jy = jump.y - cam.y - arc * 34;
+        ctx.fillStyle = night ? '#5a7a8a' : '#3f6d8a';
+        ctx.beginPath();
+        ctx.ellipse(jx, jy, 12, 5, -0.5 + arc * 0.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(jx - 10, jy);
+        ctx.lineTo(jx - 18, jy - 6);
+        ctx.lineTo(jx - 18, jy + 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(jump.x - cam.x, jump.y - cam.y, 6 + (jump.t / jump.maxT) * 16, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
   }
 
@@ -265,6 +367,47 @@ export function createRenderer(canvas) {
       ctx.moveTo(x + 14, y + 2);
       ctx.lineTo(x - 14, y - 4);
       ctx.stroke();
+    } else if (s.kind === 'brazier') {
+      // A brazier: a stone pedestal, a wide iron bowl, and a flame
+      // twice the campfire's — the brightest thing on the night map.
+      ctx.fillStyle = '#7a7568';
+      ctx.beginPath();
+      ctx.ellipse(x, y + 16, 24, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#8d8d94';
+      ctx.fillRect(x - 10, y - 8, 20, 24);
+      ctx.fillStyle = '#6b6b72';
+      ctx.fillRect(x - 14, y - 12, 28, 7);
+      ctx.fillStyle = '#4a4640';
+      ctx.beginPath();
+      ctx.ellipse(x, y - 12, 26, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const bflick = Math.sin(state.time * 9 + s.x) * 0.5 + Math.sin(state.time * 14 + s.y) * 0.5;
+      const bflame = 34 + bflick * 6;
+      const bgrad = ctx.createRadialGradient(x, y - 18, 3, x, y - 18, bflame + 34);
+      bgrad.addColorStop(0, 'rgba(255,226,140,0.95)');
+      bgrad.addColorStop(0.45, 'rgba(255,150,55,0.75)');
+      bgrad.addColorStop(1, 'rgba(255,90,30,0)');
+      ctx.fillStyle = bgrad;
+      ctx.beginPath();
+      ctx.arc(x, y - 18, bflame + 34, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffd678';
+      ctx.beginPath();
+      ctx.ellipse(x, y - 22, 11, bflame * 0.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff3c4';
+      ctx.beginPath();
+      ctx.ellipse(x, y - 20, 5, bflame * 0.45, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#3a2c1c';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(x - 18, y - 10);
+      ctx.lineTo(x + 18, y - 14);
+      ctx.moveTo(x + 18, y - 10);
+      ctx.lineTo(x - 18, y - 14);
+      ctx.stroke();
     } else if (s.kind === 'wall') {
       ctx.fillStyle = '#8a6a42';
       ctx.fillRect(x - 26, y - 30, 52, 14);
@@ -380,7 +523,7 @@ export function createRenderer(canvas) {
   function drawDeer(cam, state, deer) {
     const x = deer.x - cam.x;
     const y = deer.y - cam.y;
-    ctx.fillStyle = '#a07a4e';
+    ctx.fillStyle = deer.flash > 0 ? '#d8c9a8' : '#a07a4e';
     ctx.beginPath();
     ctx.ellipse(x, y, 16, 10, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -395,6 +538,13 @@ export function createRenderer(canvas) {
     ctx.moveTo(x + 16, y - 16);
     ctx.lineTo(x + 20, y - 24);
     ctx.stroke();
+    // A health bar over a deer that has taken a hit.
+    if (deer.hp < deer.maxHp) {
+      ctx.fillStyle = 'rgba(10,14,24,0.75)';
+      ctx.fillRect(x - 17, y - 34, 34, 5);
+      ctx.fillStyle = '#e0a03c';
+      ctx.fillRect(x - 16, y - 33, 32 * Math.max(0, deer.hp) / deer.maxHp, 3);
+    }
   }
 
   function drawPlayer(cam, state) {
@@ -518,6 +668,15 @@ export function createRenderer(canvas) {
       ctx.beginPath();
       ctx.arc(x, y, 18, 0, Math.PI * 2);
       ctx.fill();
+    } else if (build.mode === 'brazier') {
+      ctx.fillStyle = build.valid ? '#ffb347' : '#e14b5a';
+      ctx.beginPath();
+      ctx.ellipse(x, y - 14, 20, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(x - 8, y - 14, 16, 22);
+      ctx.beginPath();
+      ctx.arc(x, y - 22, 10, 0, Math.PI * 2);
+      ctx.fill();
     } else if (build.mode === 'trap') {
       ctx.fillStyle = build.valid ? '#d7c9a8' : '#e14b5a';
       for (let i = 0; i < 5; i += 1) {
@@ -552,7 +711,8 @@ export function createRenderer(canvas) {
     const holes = [];
     holes.push({ x: state.world.shrine.x - cam.x, y: state.world.shrine.y - cam.y, r: 210 });
     for (const s of state.structures) {
-      if (s.kind === 'campfire') holes.push({ x: s.x - cam.x, y: s.y - cam.y, r: 260 });
+      if (s.kind === 'campfire') holes.push({ x: s.x - cam.x, y: s.y - cam.y, r: RECIPES.campfire.light });
+      else if (s.kind === 'brazier') holes.push({ x: s.x - cam.x, y: s.y - cam.y, r: RECIPES.brazier.light });
     }
     if (state.player.hasTorch) {
       holes.push({ x: state.player.x - cam.x, y: state.player.y - cam.y, r: 190 });
@@ -628,6 +788,24 @@ export function createRenderer(canvas) {
         ctx.stroke();
       }
     }
+    // God rays at dawn and dusk: low sun shafts slanting across the
+    // valley, the moment the light changes hands.
+    if (phase === 'dawn' || phase === 'dusk') {
+      ctx.save();
+      ctx.globalAlpha = phase === 'dawn' ? 0.10 : 0.13;
+      ctx.fillStyle = '#ffd678';
+      for (let i = 0; i < 5; i += 1) {
+        const rx = ((i * 271 + state.time * 6) % (VIEW_WIDTH + 400)) - 200;
+        ctx.beginPath();
+        ctx.moveTo(rx, -40);
+        ctx.lineTo(rx + 90, -40);
+        ctx.lineTo(rx + 260, VIEW_HEIGHT + 40);
+        ctx.lineTo(rx + 170, VIEW_HEIGHT + 40);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
     // Fog at the edges.
     if (clock.fog > 0.12) {
       const fogGrad = ctx.createRadialGradient(VIEW_WIDTH / 2, VIEW_HEIGHT / 2, VIEW_HEIGHT * 0.32, VIEW_WIDTH / 2, VIEW_HEIGHT / 2, VIEW_HEIGHT * 0.85);
@@ -654,7 +832,7 @@ export function createRenderer(canvas) {
     for (const node of state.world.nodes) if (node.alive) drawables.push({ y: node.y, draw: () => drawNode(cam, state, node) });
     for (const s of state.structures) drawables.push({ y: s.y, draw: () => drawStructure(cam, state, s) });
     for (const t of state.traps.traps) drawables.push({ y: t.y, draw: () => drawTrap(cam, state, t) });
-    for (const deer of state.deer) drawables.push({ y: deer.y, draw: () => drawDeer(cam, state, deer) });
+    for (const deer of state.deer) if (!deer.dead) drawables.push({ y: deer.y, draw: () => drawDeer(cam, state, deer) });
     for (const wolf of state.pack.wolves) if (!wolf.dead) drawables.push({ y: wolf.y, draw: () => drawWolf(cam, state, wolf) });
     drawables.push({ y: state.player.y, draw: () => drawPlayer(cam, state) });
     drawables.sort((a, b) => a.y - b.y);

@@ -107,6 +107,31 @@ export function eatMeal(player, inventory) {
   return true;
 }
 
+export function eatRoast(player, inventory) {
+  if (inventory.roast <= 0 || player.hunger >= PLAYER.maxHunger) return false;
+  inventory.roast -= 1;
+  player.hunger = Math.min(PLAYER.maxHunger, player.hunger + PLAYER.roastHeal);
+  return true;
+}
+
+export function eatGrilled(player, inventory) {
+  if (inventory.grilled <= 0 || player.hunger >= PLAYER.maxHunger) return false;
+  inventory.grilled -= 1;
+  player.hunger = Math.min(PLAYER.maxHunger, player.hunger + PLAYER.grilledHeal);
+  return true;
+}
+
+// Eat the best food in the pack first: roast, then grilled fish, then
+// a cooked meal, then a raw berry. Returns what was eaten, or null.
+export function eatBestFood(player, inventory) {
+  if (player.hunger >= PLAYER.maxHunger) return null;
+  if (eatRoast(player, inventory)) return { key: 'roast', heal: PLAYER.roastHeal };
+  if (eatGrilled(player, inventory)) return { key: 'grilled', heal: PLAYER.grilledHeal };
+  if (eatMeal(player, inventory)) return { key: 'meal', heal: PLAYER.mealHeal };
+  if (eatBerry(player, inventory)) return { key: 'berry', heal: PLAYER.berryHeal };
+  return null;
+}
+
 export function hurtPlayer(player, damage) {
   if (!player.alive || player.rollTime > 0) return false;
   player.health = Math.max(0, player.health - damage);

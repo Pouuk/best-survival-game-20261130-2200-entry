@@ -3,7 +3,7 @@
 import { NODES } from './config.js';
 
 export function createInventory() {
-  return { wood: 0, stone: 0, berries: 0, ember: 0, fiber: 0, meals: 0, bandages: 0 };
+  return { wood: 0, stone: 0, berries: 0, ember: 0, fiber: 0, meals: 0, bandages: 0, venison: 0, fish: 0, roast: 0, grilled: 0 };
 }
 
 export const INVENTORY_SLOTS = [
@@ -14,6 +14,10 @@ export const INVENTORY_SLOTS = [
   { key: 'fiber', label: 'Fiber' },
   { key: 'meals', label: 'Meal' },
   { key: 'bandages', label: 'Bandage' },
+  { key: 'venison', label: 'Venison' },
+  { key: 'fish', label: 'Fish' },
+  { key: 'roast', label: 'Roast' },
+  { key: 'grilled', label: 'Grilled' },
 ];
 
 export function inventoryTotal(inventory) {

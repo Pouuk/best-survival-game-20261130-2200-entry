@@ -130,6 +130,11 @@ export function createAudio() {
     trapSnap() {
       blip(320, 0.07, 'square', 0.18, 120);
     },
+    // A fish breaking the pond's surface: a quick bright plip.
+    splash() {
+      blip(500, 0.1, 'sine', 0.16, 900);
+      setTimeout(() => blip(700, 0.08, 'sine', 0.1, 1100), 70);
+    },
     // A soft rising chime for a wound closing.
     heal() {
       blip(520, 0.18, 'sine', 0.14, 780);

@@ -36,6 +36,18 @@ function addWall(state, x, y) {
   state.structures.push({ kind: 'wall', x, y, built: 0, hp: 5 });
 }
 
+function addBrazier(state, x, y) {
+  state.structures.push({ kind: 'brazier', x, y, built: 0, hp: 999 });
+}
+
+// A deer placed for the frame: grazing, full health, in view.
+function addDeer(state, x, y) {
+  state.deer.push({
+    x, y, dir: state.rng.range(0, Math.PI * 2), speed: 18,
+    turnTimer: 5, hp: 2, maxHp: 2, dead: false, respawnTimer: 0, flash: 0,
+  });
+}
+
 function addWolf(state, x, y) {
   const wolf = {
     x, y, hp: WOLF.health, maxHp: WOLF.health, radius: WOLF.radius,
@@ -105,8 +117,9 @@ export function stageShot(name, state, step) {
   state.time = 0;
 
   if (name === 'night') {
-    // Deep night: the campfire blazing, the alpha closing in with two
-    // wolves behind it, rain soaking the ground, fireflies out.
+    // Deep night: the brazier blazing as the brightest light on the
+    // map, the alpha closing in with two wolves behind it, rain soaking
+    // the ground, fireflies out.
     state.clock.day = 2;
     state.clock.time = DAY_LENGTH + 14;
     state.clock.rain = 0.85;
@@ -116,10 +129,10 @@ export function stageShot(name, state, step) {
     state.player.hunger = 58;
     state.player.hasTorch = true;
     state.player.tool = 'torch';
-    Object.assign(state.inventory, { wood: 9, stone: 4, berries: 5, ember: 3, fiber: 2, meals: 1, bandages: 1 });
+    Object.assign(state.inventory, { wood: 9, stone: 6, berries: 5, ember: 5, fiber: 2, meals: 1, bandages: 1, venison: 1, fish: 1 });
     putPlayerNear(state, shrine.x + 40, shrine.y + 90);
     addCampfire(state, shrine.x - 60, shrine.y + 60);
-    addCampfire(state, shrine.x + 150, shrine.y - 40);
+    addBrazier(state, shrine.x + 150, shrine.y - 40);
     addTrap(state, shrine.x + 60, shrine.y + 150);
     // The alpha in view, already hurt so its health bar shows; two
     // wolves off-screen so the red edge arrows point at them.
@@ -144,18 +157,20 @@ export function stageShot(name, state, step) {
   }
 
   if (name === 'craft') {
-    // Midday building: the spike-trap ghost at the mouse, a trap already
-    // set by the wall, the panel open, gathered piles in the pack.
+    // Midday building: the brazier ghost at the mouse, a trap already
+    // set by the wall, the panel open with the new recipes, a deer
+    // grazing behind the keeper, gathered piles in the pack.
     state.clock.day = 1;
     state.clock.time = 46;
     state.player.health = 96;
     state.player.hunger = 81;
-    Object.assign(state.inventory, { wood: 12, stone: 8, berries: 6, ember: 2, fiber: 4, meals: 0, bandages: 1 });
+    Object.assign(state.inventory, { wood: 12, stone: 8, berries: 6, ember: 5, fiber: 4, meals: 0, bandages: 1, venison: 2, fish: 2, roast: 1 });
     addCampfire(state, shrine.x - 70, shrine.y + 40);
     addWall(state, shrine.x + 130, shrine.y + 120);
     addTrap(state, shrine.x + 190, shrine.y + 60);
+    addDeer(state, shrine.x - 260, shrine.y + 30);
     putPlayerNear(state, shrine.x + 30, shrine.y + 130);
-    state.build.mode = 'trap';
+    state.build.mode = 'brazier';
     state.build.ghostX = shrine.x + 230;
     state.build.ghostY = shrine.y + 110;
     state.build.valid = true;
@@ -169,18 +184,20 @@ export function stageShot(name, state, step) {
 
   if (name === 'fight') {
     // Dusk combat: spear out, the alpha at arm's length, embers flying,
-    // health low and the red pulse closing in.
+    // health low and the red pulse closing in — and the hunt's pay-off
+    // still showing: a fish just caught, a deer grazing behind the line.
     state.clock.day = 3;
     state.clock.time = DAY_LENGTH - 3;
     state.player.health = 26;
     state.player.hunger = 41;
     state.player.hasTorch = true;
     state.player.tool = 'spear';
-    Object.assign(state.inventory, { wood: 7, stone: 5, berries: 2, ember: 4, fiber: 1, meals: 1, bandages: 1 });
+    Object.assign(state.inventory, { wood: 7, stone: 5, berries: 2, ember: 4, fiber: 1, meals: 1, bandages: 1, venison: 2, fish: 1 });
     putPlayerNear(state, shrine.x - 40, shrine.y + 80);
     addCampfire(state, shrine.x - 130, shrine.y + 30);
     addWall(state, shrine.x + 90, shrine.y + 140);
     addTrap(state, shrine.x + 40, shrine.y + 160);
+    addDeer(state, shrine.x + 320, shrine.y - 60);
     const wolfX = state.player.x + 72;
     const wolfY = state.player.y - 10;
     const alpha = addAlpha(state, wolfX, wolfY);
@@ -201,23 +218,27 @@ export function stageShot(name, state, step) {
     state.player.swingTime = 0.2;
     state.player.swingCooldown = 0.1;
     addFloater(state, wolfX, wolfY - 26, '-1', '#ff5a4a');
+    addFloater(state, state.player.x - 30, state.player.y + 46, '+1 fish', '#8aff9a');
     burstEmbers(state, wolfX, wolfY, 16);
     burstEmbers(state, shrine.x - 130, shrine.y + 30, 8);
     return;
   }
 
-  // 'day' (and any unknown name): bright morning, chopping a tree by
-  // the campfire, a wall and a spike trap already up, a wolf watching
-  // from the treeline.
+  // 'day' (and any unknown name): bright morning by the pond — the
+  // keeper chopping a tree at the water's edge, a deer grazing nearby,
+  // a fish leaping in the pond, a campfire, a wall and a spike trap
+  // already up, a wolf watching from the treeline.
   state.clock.day = 1;
   state.clock.time = 38;
   state.player.health = 100;
   state.player.hunger = 88;
-  Object.assign(state.inventory, { wood: 6, stone: 2, berries: 4, ember: 1, fiber: 2, meals: 0, bandages: 0 });
-  addCampfire(state, shrine.x - 80, shrine.y + 50);
-  addWall(state, shrine.x + 120, shrine.y + 130);
-  addTrap(state, shrine.x + 170, shrine.y + 90);
-  const tree = nearestNodeOf(state, 'tree', shrine.x + 60, shrine.y + 60);
+  Object.assign(state.inventory, { wood: 6, stone: 2, berries: 4, ember: 1, fiber: 2, meals: 0, bandages: 0, venison: 1, fish: 1 });
+  const pond = state.world.pond;
+  addCampfire(state, pond.x + 150, pond.y - 110);
+  addWall(state, pond.x + 330, pond.y + 30);
+  addTrap(state, pond.x + 380, pond.y - 90);
+  addDeer(state, pond.x + 340, pond.y - 150);
+  const tree = nearestNodeOf(state, 'tree', pond.x + 240, pond.y - 60);
   if (tree) {
     tree.hp = 2;
     putPlayerNear(state, tree.x - 46, tree.y + 26);
@@ -227,7 +248,7 @@ export function stageShot(name, state, step) {
     state.mouseWorld.x = tree.x;
     state.mouseWorld.y = tree.y;
   } else {
-    putPlayerNear(state, shrine.x + 40, shrine.y + 80);
+    putPlayerNear(state, pond.x + 230, pond.y - 40);
   }
   // A wolf watches from the treeline, close enough to read as a threat —
   // already hurt, so its health bar shows.
@@ -235,6 +256,13 @@ export function stageShot(name, state, step) {
   watcher.hp = 2;
   state.score = 12;
   settle(state, step, 1.0);
+  // The line is in the water and a fish is leaping, set after the
+  // settle so the frame catches both mid-action.
+  state.fishing.mode = 'waiting';
+  state.fishing.timer = 2.5;
+  state.fishing.castX = pond.x + 40;
+  state.fishing.castY = pond.y - 10;
+  state.fishing.jumps.push({ x: pond.x - 60, y: pond.y + 20, t: 0.35, maxT: 0.7 });
   // The swing, the chips and the pickup label are set after the settle,
   // so the frame catches the chop mid-swing.
   state.player.swingTime = 0.2;

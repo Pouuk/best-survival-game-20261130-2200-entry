@@ -30,6 +30,8 @@ export const PLAYER = {
   swingCooldown: 0.34,
   berryHeal: 14,
   mealHeal: 42,
+  roastHeal: 60,
+  grilledHeal: 50,
 };
 
 export const TOOLS = ['axe', 'spear', 'torch'];
@@ -47,12 +49,39 @@ export const NODE_COUNTS = { tree: 46, rock: 26, bush: 20, shard: 16, flax: 18 }
 
 // Recipes: gathering pays for the things that answer the night.
 export const RECIPES = {
-  campfire: { cost: { wood: 5, stone: 3 }, light: 260, label: 'Campfire' },
+  campfire: { cost: { wood: 5, stone: 3 }, light: 260, warm: 240, label: 'Campfire' },
   wall: { cost: { wood: 4 }, label: 'Wooden wall' },
   trap: { cost: { wood: 3, stone: 2 }, label: 'Spike trap' },
-  torch: { cost: { wood: 2, ember: 1 }, light: 190, label: 'Torch' },
+  torch: { cost: { wood: 2, ember: 1 }, light: 190, warm: 170, label: 'Torch' },
   meal: { cost: { berries: 2 }, label: 'Cooked meal' },
   bandage: { cost: { fiber: 2 }, label: 'Bandage' },
+  // A brazier is the mid-game fire: a tall stone bowl that throws a
+  // much wider circle of light and warmth than a campfire.
+  brazier: { cost: { stone: 5, ember: 3 }, light: 430, warm: 380, label: 'Brazier' },
+  roast: { cost: { venison: 1 }, label: 'Roast meal' },
+  grilled: { cost: { fish: 1 }, label: 'Grilled fish' },
+};
+
+// A deer: grazes by day, flees when approached, and a spear brings it
+// down for venison. Two live in the valley; a slain one is replaced.
+export const DEER = {
+  radius: 14,
+  health: 2,
+  grazeSpeed: 20,
+  fleeSpeed: 95,
+  fleeDistance: 130,
+  venisonDrop: 2,
+  respawnAfter: 22,
+};
+
+// A fish in the pond: cast from the shore, wait for the bite, and
+// strike while it splashes. One fish grills into a fine meal.
+export const FISH = {
+  castWaitMin: 2.5,
+  castWaitMax: 4.5,
+  biteWindow: 1.3,
+  jumpEveryMin: 2,
+  jumpEveryMax: 5,
 };
 
 export const WOLF = {
@@ -95,6 +124,7 @@ export const BANDAGE = {
 export const FIRE = {
   campfireWarm: 240,
   torchWarm: 170,
+  brazierWarm: 380,
   emberFuelPerNight: 0,
 };
 
@@ -103,4 +133,6 @@ export const SCORE = {
   perStructure: 25,
   perWolf: 40,
   perGather: 2,
+  perDeer: 30,
+  perFish: 15,
 };

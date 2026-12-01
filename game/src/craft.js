@@ -92,10 +92,22 @@ export function craftTorch(player, inventory) {
 }
 
 export function cookMeal(inventory, nearFire) {
-  if (!nearFire) return false;
-  if (!payCost(inventory, RECIPES.meal.cost)) return false;
+  if (!nearFire) return null;
+  // The fire cooks the best thing in the pack first: venison roasts,
+  // then fish grills, then berries cook into a meal.
+  if (inventory.venison >= 1) {
+    inventory.venison -= 1;
+    inventory.roast += 1;
+    return { key: 'roast', label: 'Roast meal' };
+  }
+  if (inventory.fish >= 1) {
+    inventory.fish -= 1;
+    inventory.grilled += 1;
+    return { key: 'grilled', label: 'Grilled fish' };
+  }
+  if (!payCost(inventory, RECIPES.meal.cost)) return null;
   inventory.meals += 1;
-  return true;
+  return { key: 'meal', label: 'Cooked meal' };
 }
 
 export function flashMessage(build, message) {

@@ -5,18 +5,20 @@
 // ?seed=N fixes the valley. ?shot=day|night|craft|fight (with &seed=N)
 // stages that scene instead of running the loop, paints it twice and sets
 // window.__shotReady for a screenshot.
-import { DAY_LENGTH, NIGHT_LENGTH, PLAYER, RECIPES, SCORE, STEP, WORLD_HEIGHT, WORLD_WIDTH } from './config.js';
+import { DAY_LENGTH, DEER, NIGHT_LENGTH, PLAYER, RECIPES, SCORE, STEP, WORLD_HEIGHT, WORLD_WIDTH } from './config.js';
 import { createRandom } from './random.js';
 import { generateWorld } from './world.js';
 import {
-  ACTION_BUILD_FIRE, ACTION_BUILD_TRAP, ACTION_BUILD_WALL, ACTION_CONFIRM, ACTION_COOK,
+  ACTION_BUILD_BRAZIER, ACTION_BUILD_FIRE, ACTION_BUILD_TRAP, ACTION_BUILD_WALL, ACTION_CONFIRM, ACTION_COOK,
   ACTION_CRAFT_BANDAGE, ACTION_CRAFT_TORCH, ACTION_EAT, ACTION_INTERACT, ACTION_MUTE,
   ACTION_PAUSE, ACTION_ROLL, ACTION_TOOL_1, ACTION_TOOL_2, ACTION_TOOL_3, ACTION_USE_BANDAGE,
   createInput,
 } from './input.js';
 import { createDayNight, hasWon, isNight, phaseOf, stepDayNight } from './daynight.js';
-import { createPlayer, eatBerry, eatMeal, hurtPlayer, movePlayer, selectTool, startRoll, startSwing, stepVitals } from './player.js';
+import { createPlayer, eatBestFood, hurtPlayer, movePlayer, selectTool, startRoll, startSwing, stepVitals } from './player.js';
 import { createWolfPack, stepWolves, strikeWolf, wolvesAlive } from './wolves.js';
+import { createDeerSet, deerInRange, stepDeerSet, strikeDeer } from './deer.js';
+import { catchFish, createFishing, nearPondEdge, startCast, stepFishing } from './fishing.js';
 import { canAfford, createInventory, hitNode } from './gather.js';
 import {
   cancelBuild, cookMeal, craftBandage, craftTorch, createBuildState, flashMessage,
@@ -29,6 +31,7 @@ import { nodeAt } from './world.js';
 import { createAudio } from './audio.js';
 import { createRenderer } from './render.js';
 import { SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE, SCREEN_WIN, createHud } from './hud.js';
+import { objectiveLine } from './objective.js';
 import { stageShot } from './shots.js';
 
 /** The longest frame the loop catches up on; a longer stall is dropped. */
@@ -46,16 +49,6 @@ function createGame(seedValue) {
   const rng = createRandom(seedValue);
   const world = generateWorld(rng);
   const shrine = world.shrine;
-  const deer = [];
-  for (let i = 0; i < 2; i += 1) {
-    deer.push({
-      x: shrine.x + rng.range(-300, 300),
-      y: shrine.y + rng.range(-300, 300),
-      dir: rng.range(0, Math.PI * 2),
-      speed: rng.range(14, 26),
-      turnTimer: rng.range(2, 6),
-    });
-  }
   return {
     seed: seedValue,
     rng,
@@ -67,7 +60,8 @@ function createGame(seedValue) {
     clock: createDayNight(rng),
     particles: [],
     floaters: [],
-    deer,
+    deer: createDeerSet(rng, shrine),
+    fishing: createFishing(),
     build: createBuildState(),
     traps: createTraps(),
     feedback: createFeedback(),
@@ -80,6 +74,8 @@ function createGame(seedValue) {
     screen: SCREEN_TITLE,
     score: 0,
     wolvesDriven: 0,
+    deerHunted: 0,
+    fishCaught: 0,
     gathered: 0,
     audioMuted: false,
     won: false,
@@ -96,19 +92,19 @@ function announce(message) {
 }
 
 function lightsOf(s) {
-  const lights = [{ x: s.world.shrine.x, y: s.world.shrine.y, radius: 210 }];
+  const lights = [{ x: s.world.shrine.x, y: s.world.shrine.y, radius: 210, warm: 240 }];
   for (const structure of s.structures) {
-    if (structure.kind === 'campfire') lights.push({ x: structure.x, y: structure.y, radius: RECIPES.campfire.light });
+    if (structure.kind === 'campfire') lights.push({ x: structure.x, y: structure.y, radius: RECIPES.campfire.light, warm: RECIPES.campfire.warm });
+    else if (structure.kind === 'brazier') lights.push({ x: structure.x, y: structure.y, radius: RECIPES.brazier.light, warm: RECIPES.brazier.warm });
   }
-  if (s.player.hasTorch) lights.push({ x: s.player.x, y: s.player.y, radius: RECIPES.torch.light });
+  if (s.player.hasTorch) lights.push({ x: s.player.x, y: s.player.y, radius: RECIPES.torch.light, warm: RECIPES.torch.warm });
   return lights;
 }
 
 function nearFire(s) {
   const p = s.player;
   for (const light of lightsOf(s)) {
-    const warm = light.radius === RECIPES.torch.light ? 170 : 240;
-    if (Math.hypot(p.x - light.x, p.y - light.y) < warm) return true;
+    if (Math.hypot(p.x - light.x, p.y - light.y) < light.warm) return true;
   }
   return false;
 }
@@ -135,22 +131,15 @@ function burst(s, x, y, count, colors, speed) {
 }
 
 function stepAmbient(s, dt) {
-  // Deer wander and flee the player; birds are only weather here.
-  for (const deer of s.deer) {
-    deer.turnTimer -= dt;
-    const dist = Math.hypot(deer.x - s.player.x, deer.y - s.player.y);
-    if (dist < 130) {
-      deer.dir = Math.atan2(deer.y - s.player.y, deer.x - s.player.x);
-      deer.speed = 90;
-    } else if (deer.turnTimer <= 0) {
-      deer.dir = s.rng.range(0, Math.PI * 2);
-      deer.speed = s.rng.range(14, 26);
-      deer.turnTimer = s.rng.range(3, 8);
+  // Deer graze, flee and come back; fish leap and bite in the pond.
+  stepDeerSet(s.deer, s.player, dt, s.rng);
+  for (const event of stepFishing(s.fishing, s.world.pond, dt, s.rng)) {
+    if (event.type === 'bite') {
+      audio.splash();
+      addFloater(s, event.x, event.y - 24, '!', '#8aff9a');
+    } else if (event.type === 'escaped') {
+      addFloater(s, s.player.x, s.player.y - 26, 'It got away…', '#e8dcc0');
     }
-    deer.x += Math.cos(deer.dir) * deer.speed * dt;
-    deer.y += Math.sin(deer.dir) * deer.speed * dt;
-    deer.x = Math.max(60, Math.min(WORLD_WIDTH - 60, deer.x));
-    deer.y = Math.max(60, Math.min(WORLD_HEIGHT - 60, deer.y));
   }
   for (const pt of s.particles) {
     pt.x += pt.vx * dt;
@@ -297,7 +286,7 @@ function handleClick(s, input, click) {
       s.score += SCORE.perStructure;
       audio.build();
       burst(s, mx, my, 10, ['#c9a06a', '#8a6a42', '#e8dcc0'], 80);
-      addFloater(s, mx, my - 24, mode === 'campfire' ? 'Campfire lit' : 'Wall raised', '#ffe1a0');
+      addFloater(s, mx, my - 24, mode === 'campfire' ? 'Campfire lit' : mode === 'brazier' ? 'Brazier lit' : 'Wall raised', '#ffe1a0');
       flashMessage(s.build, '');
     } else {
       flashMessage(s.build, 'Not enough gathered yet.');
@@ -322,6 +311,33 @@ function handleClick(s, input, click) {
       addFloater(s, hit.wolf.x, hit.wolf.y - 44, `+${hit.wolf.emberDrop} ember`, '#ffb347');
       audio.pickup();
     } else {
+      audio.chop();
+    }
+    return;
+  }
+  // The hunt: a spear brings a deer down for venison. An axe can only
+  // scare it — the game says so, once, instead of whiffing silently.
+  const deerRange = p.tool === 'spear' ? PLAYER.attackRange + 14 : PLAYER.attackRange;
+  if (p.tool === 'spear') {
+    const deerHit = strikeDeer(s.deer, p.x, p.y, p.faceX, p.faceY, deerRange);
+    if (deerHit) {
+      if (!startSwing(p, deerHit.deer)) return;
+      burst(s, deerHit.deer.x, deerHit.deer.y, 8, ['#a07a4e', '#c9a06a', '#8a3a2a'], 100);
+      addFloater(s, deerHit.deer.x, deerHit.deer.y - 26, '-1', '#ff5a4a');
+      if (deerHit.slain) {
+        s.inventory.venison += DEER.venisonDrop;
+        s.deerHunted += 1;
+        s.score += SCORE.perDeer;
+        addFloater(s, deerHit.deer.x, deerHit.deer.y - 44, `+${DEER.venisonDrop} venison`, '#ffe1a0');
+        audio.pickup();
+      } else {
+        audio.chop();
+      }
+      return;
+    }
+  } else if (deerInRange(s.deer, p.x, p.y, p.faceX, p.faceY, deerRange)) {
+    if (startSwing(p, null)) {
+      flashMessage(s.build, 'Deer are hunted with the spear — press 2.');
       audio.chop();
     }
     return;
@@ -375,27 +391,52 @@ function handleActions(s, input) {
   if (actions & ACTION_TOOL_2) selectTool(s.player, 1);
   if (actions & ACTION_TOOL_3) selectTool(s.player, 2);
   if (actions & ACTION_INTERACT) {
-    if (eatBerry(s.player, s.inventory)) {
-      audio.pickup();
-      addFloater(s, s.player.x, s.player.y - 26, '+14 hunger', '#8aff9a');
-    } else if (eatMeal(s.player, s.inventory)) {
-      audio.pickup();
-      addFloater(s, s.player.x, s.player.y - 26, '+42 hunger', '#8aff9a');
+    // On the shore the line comes first: cast, strike on the bite, or
+    // eat the best food in the pack when there is no line to mind.
+    if (nearPondEdge(s.player, s.world.pond)) {
+      if (s.fishing.mode === 'bite') {
+        if (catchFish(s.fishing)) {
+          s.inventory.fish += 1;
+          s.fishCaught += 1;
+          s.score += SCORE.perFish;
+          audio.pickup();
+          addFloater(s, s.player.x, s.player.y - 26, '+1 fish', '#8aff9a');
+          burst(s, s.fishing.castX, s.fishing.castY, 8, ['#6fb0d4', '#b8d4e8', '#fff'], 70);
+        }
+      } else if (s.fishing.mode === 'waiting') {
+        flashMessage(s.build, 'Line in the water — wait for the tug…');
+      } else if (startCast(s.fishing, s.player, s.world.pond, s.rng)) {
+        audio.splash();
+        flashMessage(s.build, 'Cast! Watch the bobber…');
+      }
+    } else if (s.fishing.mode !== 'idle') {
+      flashMessage(s.build, 'The line is in the pond — get back to the shore.');
     } else {
-      flashMessage(s.build, 'Nothing to eat — gather berries first.');
+      const eaten = eatBestFood(s.player, s.inventory);
+      if (eaten) {
+        audio.pickup();
+        addFloater(s, s.player.x, s.player.y - 26, `+${eaten.heal} hunger`, '#8aff9a');
+      } else {
+        flashMessage(s.build, 'Nothing to eat — gather berries first.');
+      }
     }
   }
   if (actions & ACTION_EAT) {
-    if (eatMeal(s.player, s.inventory)) {
+    const eaten = eatBestFood(s.player, s.inventory);
+    if (eaten) {
       audio.pickup();
-      addFloater(s, s.player.x, s.player.y - 26, '+42 hunger', '#8aff9a');
+      addFloater(s, s.player.x, s.player.y - 26, `+${eaten.heal} hunger`, '#8aff9a');
     } else {
-      flashMessage(s.build, 'No cooked meal yet — cook one at a fire (M).');
+      flashMessage(s.build, 'No cooked food yet — cook one at a fire (M).');
     }
   }
   if (actions & ACTION_BUILD_FIRE) {
     if (canAfford(s.inventory, RECIPES.campfire.cost)) startBuild(s.build, 'campfire');
     else flashMessage(s.build, 'Campfire needs 5 wood + 3 stone.');
+  }
+  if (actions & ACTION_BUILD_BRAZIER) {
+    if (canAfford(s.inventory, RECIPES.brazier.cost)) startBuild(s.build, 'brazier');
+    else flashMessage(s.build, 'A brazier needs 5 stone + 3 ember.');
   }
   if (actions & ACTION_BUILD_WALL) {
     if (canAfford(s.inventory, RECIPES.wall.cost)) startBuild(s.build, 'wall');
@@ -433,13 +474,14 @@ function handleActions(s, input) {
     }
   }
   if (actions & ACTION_COOK) {
-    if (cookMeal(s.inventory, nearFire(s))) {
+    const cooked = cookMeal(s.inventory, nearFire(s));
+    if (cooked) {
       audio.build();
-      addFloater(s, s.player.x, s.player.y - 26, '+1 cooked meal', '#ffe1a0');
+      addFloater(s, s.player.x, s.player.y - 26, `+1 ${cooked.label.toLowerCase()}`, '#ffe1a0');
     } else if (!nearFire(s)) {
       flashMessage(s.build, 'Cook at a fire — build a campfire (F) first.');
     } else {
-      flashMessage(s.build, 'A meal needs 2 berries.');
+      flashMessage(s.build, 'Nothing to cook — gather berries, or hunt and fish.');
     }
   }
   const click = input.takeClick();
@@ -530,6 +572,9 @@ window.__emberkeep = {
   },
   screen() {
     return state.screen;
+  },
+  objective() {
+    return objectiveLine(state);
   },
 };
 

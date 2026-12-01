@@ -16,24 +16,26 @@ export function stepWeather(weather, state, dt) {
   // Rain soaks the ground; the sun dries it again.
   if (clock.rain > 0.3) weather.wet = Math.min(1, weather.wet + dt * 0.25);
   else weather.wet = Math.max(0, weather.wet - dt * 0.03);
-  // Embers rise off the shrine and every campfire.
+  // Embers rise off the shrine and every fire — braziers throw the
+  // biggest sparks of all.
   weather.emberTimer -= dt;
   if (weather.emberTimer <= 0) {
     weather.emberTimer = 0.12;
-    const fires = [{ x: state.world.shrine.x, y: state.world.shrine.y }];
+    const fires = [{ x: state.world.shrine.x, y: state.world.shrine.y, big: false }];
     for (const s of state.structures) {
-      if (s.kind === 'campfire') fires.push({ x: s.x, y: s.y });
+      if (s.kind === 'campfire') fires.push({ x: s.x, y: s.y, big: false });
+      else if (s.kind === 'brazier') fires.push({ x: s.x, y: s.y, big: true });
     }
     const fire = fires[Math.floor(state.rng.next() * fires.length)];
     state.particles.push({
       x: fire.x + state.rng.range(-10, 10),
       y: fire.y - 8,
       vx: state.rng.range(-6, 6),
-      vy: state.rng.range(-34, -16),
+      vy: state.rng.range(-34, -16) * (fire.big ? 1.5 : 1),
       life: state.rng.range(0.7, 1.4),
       maxLife: 1.4,
       color: state.rng.pick(['#ffb347', '#ff7a30', '#ffd678']),
-      size: state.rng.range(1.5, 3),
+      size: state.rng.range(1.5, 3) * (fire.big ? 1.4 : 1),
     });
   }
 }

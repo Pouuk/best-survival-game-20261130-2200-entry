@@ -5,6 +5,7 @@ import { RECIPES, TOOL_NAMES, TOOLS } from './config.js';
 import { INVENTORY_SLOTS } from './gather.js';
 import { dayLabel, phaseOf, skyDial } from './daynight.js';
 import { drawBanner } from './feedback.js';
+import { objectiveLine } from './objective.js';
 
 export const SCREEN_TITLE = 'title';
 export const SCREEN_PLAY = 'play';
@@ -20,6 +21,10 @@ const SLOT_ICONS = {
   fiber: { draw: drawFiberIcon },
   meals: { draw: drawMealIcon },
   bandages: { draw: drawBandageIcon },
+  venison: { draw: drawVenisonIcon },
+  fish: { draw: drawFishIcon },
+  roast: { draw: drawRoastIcon },
+  grilled: { draw: drawGrilledIcon },
 };
 
 function drawWoodIcon(ctx, x, y) {
@@ -95,6 +100,96 @@ function drawBandageIcon(ctx, x, y) {
   ctx.fillStyle = '#e14b5a';
   ctx.fillRect(x - 2, y - 4, 4, 8);
   ctx.fillRect(x - 5, y - 2, 10, 4);
+}
+function drawVenisonIcon(ctx, x, y) {
+  // A haunch of venison: dark red meat with a bone.
+  ctx.fillStyle = '#8a3a2a';
+  ctx.beginPath();
+  ctx.ellipse(x - 1, y + 1, 8, 6, -0.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#c65b3c';
+  ctx.beginPath();
+  ctx.ellipse(x - 2, y, 5, 4, -0.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#e8e4d8';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(x + 6, y - 4);
+  ctx.lineTo(x + 10, y - 8);
+  ctx.stroke();
+  ctx.fillStyle = '#e8e4d8';
+  ctx.beginPath();
+  ctx.arc(x + 10, y - 8, 2.5, 0, Math.PI * 2);
+  ctx.fill();
+}
+function drawFishIcon(ctx, x, y) {
+  ctx.fillStyle = '#3f6d8a';
+  ctx.beginPath();
+  ctx.ellipse(x - 1, y, 9, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(x - 9, y);
+  ctx.lineTo(x - 15, y - 5);
+  ctx.lineTo(x - 15, y + 5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#e8ecf5';
+  ctx.beginPath();
+  ctx.arc(x + 3, y - 1, 1.6, 0, Math.PI * 2);
+  ctx.fill();
+}
+function drawRoastIcon(ctx, x, y) {
+  // A roast on the bone, browned over the fire.
+  ctx.fillStyle = '#7a4a22';
+  ctx.beginPath();
+  ctx.ellipse(x - 1, y + 1, 9, 6, -0.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#c98a4b';
+  ctx.beginPath();
+  ctx.ellipse(x - 2, y, 6, 4, -0.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#e8e4d8';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(x + 7, y - 4);
+  ctx.lineTo(x + 11, y - 9);
+  ctx.stroke();
+  ctx.fillStyle = '#e8e4d8';
+  ctx.beginPath();
+  ctx.arc(x + 11, y - 9, 2.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffb347';
+  ctx.beginPath();
+  ctx.moveTo(x - 2, y - 8);
+  ctx.lineTo(x + 1, y - 13);
+  ctx.lineTo(x + 4, y - 8);
+  ctx.closePath();
+  ctx.fill();
+}
+function drawGrilledIcon(ctx, x, y) {
+  // A grilled fish: golden, scored with char lines.
+  ctx.fillStyle = '#c98a4b';
+  ctx.beginPath();
+  ctx.ellipse(x - 1, y, 9, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(x - 9, y);
+  ctx.lineTo(x - 15, y - 5);
+  ctx.lineTo(x - 15, y + 5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#7a4a22';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x - 5, y - 4);
+  ctx.lineTo(x - 2, y + 4);
+  ctx.moveTo(x - 1, y - 4);
+  ctx.lineTo(x + 2, y + 4);
+  ctx.stroke();
+  ctx.fillStyle = '#20160a';
+  ctx.beginPath();
+  ctx.arc(x + 3, y - 1, 1.6, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 function bar(ctx, x, y, w, h, value, max, fill, label) {
@@ -218,10 +313,13 @@ export function createHud(canvas) {
     const y = 108;
     const rows = [
       { key: 'campfire', hotkey: 'F', cost: '5 wood · 3 stone', desc: 'light + cooking' },
+      { key: 'brazier', hotkey: 'U', cost: '5 stone · 3 ember', desc: 'big light + warmth' },
       { key: 'wall', hotkey: 'G', cost: '4 wood', desc: 'blocks wolves' },
       { key: 'trap', hotkey: 'R', cost: '3 wood · 2 stone', desc: 'hurts wolves' },
       { key: 'torch', hotkey: 'T', cost: '2 wood · 1 ember', desc: 'portable light' },
       { key: 'meal', hotkey: 'M', cost: '2 berries · near fire', desc: '+42 hunger' },
+      { key: 'roast', hotkey: 'M', cost: '1 venison · near fire', desc: '+60 hunger' },
+      { key: 'grilled', hotkey: 'M', cost: '1 fish · near fire', desc: '+50 hunger' },
       { key: 'bandage', hotkey: 'B', cost: '2 fiber', desc: 'heals 25 HP' },
     ];
     ctx.fillStyle = 'rgba(10,14,24,0.78)';
@@ -240,7 +338,11 @@ export function createHud(canvas) {
         ? !state.player.hasTorch && state.inventory.wood >= 2 && state.inventory.ember >= 1
         : row.key === 'meal'
           ? state.inventory.berries >= 2
-          : Object.entries(recipe.cost).every(([k, v]) => state.inventory[k] >= v);
+          : row.key === 'roast'
+            ? state.inventory.venison >= 1
+            : row.key === 'grilled'
+              ? state.inventory.fish >= 1
+              : Object.entries(recipe.cost).every(([k, v]) => state.inventory[k] >= v);
       ctx.fillStyle = affordable ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.03)';
       ctx.beginPath();
       ctx.roundRect(x + 8, ry, 206, 40, 6);
@@ -254,7 +356,7 @@ export function createHud(canvas) {
     });
     ctx.fillStyle = 'rgba(255,255,255,0.75)';
     ctx.font = '11px system-ui, sans-serif';
-    ctx.fillText('F/G/R place · B bandage · H heal', x + 14, y + 30 + rows.length * 46 - 6);
+    ctx.fillText('F/U/G/R place · B bandage · H heal · M cook', x + 14, y + 30 + rows.length * 46 - 6);
   }
 
   function drawTopBar(state) {
@@ -271,6 +373,18 @@ export function createHud(canvas) {
     ctx.fillStyle = 'rgba(255,255,255,0.8)';
     ctx.fillText(`Wolves driven off ${state.wolvesDriven} · Built ${state.structures.length}`, 1264, 46);
     ctx.fillText(state.audioMuted ? 'Sound off (N)' : 'Sound on (N)', 1264, 64);
+    // The objective line, centred under the clock: the goal of the
+    // game, readable at a glance from any screenshot.
+    const objective = objectiveLine(state);
+    ctx.font = 'bold 15px system-ui, sans-serif';
+    const ow = ctx.measureText(objective).width + 28;
+    ctx.fillStyle = 'rgba(10,14,24,0.78)';
+    ctx.beginPath();
+    ctx.roundRect((1280 - ow) / 2, 118, ow, 28, 8);
+    ctx.fill();
+    ctx.fillStyle = '#ffd678';
+    ctx.textAlign = 'center';
+    ctx.fillText(objective, 640, 133);
   }
 
   function drawMessage(state) {
@@ -297,7 +411,7 @@ export function createHud(canvas) {
       ctx.font = '13px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const text = 'WASD move · Click to chop / gather / fight · E eat · F campfire · G wall · R trap · B bandage · H heal · Space roll';
+      const text = 'WASD move · Click to chop / gather / fight · E eat or fish at the pond · F campfire · U brazier · G wall · R trap · B bandage · H heal · Space roll';
       const w = ctx.measureText(text).width + 24;
       ctx.beginPath();
       ctx.roundRect((1280 - w) / 2, 720 - 146, w, 26, 8);
