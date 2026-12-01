@@ -23,6 +23,7 @@ export function createPlayer(x, y) {
     swingTarget: null,
     hurtFlash: 0,
     steps: 0,
+    moving: false,
     alive: true,
   };
 }
@@ -44,6 +45,9 @@ export function movePlayer(player, move, dt) {
     player.faceX = nx;
     player.faceY = ny;
     player.steps += dt * 9;
+    player.moving = true;
+  } else {
+    player.moving = false;
   }
   player.rollCooldown = Math.max(0, player.rollCooldown - dt);
   player.swingTime = Math.max(0, player.swingTime - dt);

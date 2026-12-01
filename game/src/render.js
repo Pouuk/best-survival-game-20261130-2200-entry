@@ -6,6 +6,9 @@ import { RECIPES, VIEW_HEIGHT, VIEW_WIDTH, WORLD_HEIGHT, WORLD_WIDTH } from './c
 import { darkness, isNight, phaseOf } from './daynight.js';
 import { drawLowHealthVignette, drawThreatArrows } from './feedback.js';
 import { drawWetSheen } from './weather.js';
+import { drawDecorGround, drawLeaves, drawPondReeds } from './decor.js';
+import { drawCoals, drawFlame, drawSmoke, flameFlicker } from './fire.js';
+import { drawSky } from './sky.js';
 
 function hash2(x, y) {
   let h = (x * 374761393 + y * 668265263) | 0;
@@ -125,6 +128,9 @@ export function createRenderer(canvas) {
         }
       }
     }
+    // The valley's small things: dirt paths, pebbles, puddle glints
+    // and fallen logs, placed once by the seeded generator.
+    drawDecorGround(ctx, cam, state, night);
   }
 
   function drawPond(cam, state) {
@@ -146,6 +152,19 @@ export function createRenderer(canvas) {
       ctx.ellipse(pond.x - cam.x, pond.y - cam.y + (i - 1) * 34, pond.rx * (0.3 + i * 0.18) + wob, 8, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
+    // Fish shadows gliding under the surface: the pond is alive even
+    // when nothing leaps. Three slow orbits, pure function of time.
+    for (let i = 0; i < 3; i += 1) {
+      const a = state.time * 0.05 + i * 2.1;
+      const fx = pond.x - cam.x + Math.cos(a) * pond.rx * 0.55;
+      const fy = pond.y - cam.y + Math.sin(a) * pond.ry * 0.55;
+      ctx.fillStyle = night ? 'rgba(10,30,50,0.5)' : 'rgba(20,60,90,0.35)';
+      ctx.beginPath();
+      ctx.ellipse(fx, fy, 11, 4.5, a, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Reeds on the rim, lily pads on the water.
+    drawPondReeds(ctx, cam, state, night);
     // Sunlight shimmering across the water.
     const shim = Math.sin(state.time * 0.9) * 0.5 + 0.5;
     ctx.strokeStyle = `rgba(255,240,180,${night ? 0.05 : 0.16 + shim * 0.1})`;
@@ -217,20 +236,10 @@ export function createRenderer(canvas) {
     ctx.beginPath();
     ctx.arc(x, y, 26, 0, Math.PI * 2);
     ctx.fill();
-    const flick = Math.sin(state.time * 7) * 0.5 + Math.sin(state.time * 13.7) * 0.5;
-    const flame = 16 + flick * 3;
-    const grad = ctx.createRadialGradient(x, y - 6, 2, x, y - 6, flame + 18);
-    grad.addColorStop(0, 'rgba(255,214,120,0.95)');
-    grad.addColorStop(0.5, 'rgba(255,140,50,0.75)');
-    grad.addColorStop(1, 'rgba(255,90,30,0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(x, y - 6, flame + 18, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffd678';
-    ctx.beginPath();
-    ctx.ellipse(x, y - 8, 7, flame * 0.7, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // Layered flame, glowing coals, and smoke rising off the shrine.
+    drawFlame(ctx, x, y, 1, state.time, s.x);
+    drawCoals(ctx, x, y + 4, state.time, s.x);
+    drawSmoke(ctx, x, y - 8, 1, state.time, s.x);
   }
 
   function drawNode(cam, state, node) {
@@ -242,6 +251,12 @@ export function createRenderer(canvas) {
     if (node.kind === 'tree') {
       ctx.fillStyle = '#6b4a2f';
       ctx.fillRect(x - 5 * s, y - 10, 10 * s, 22);
+      // A darker under-canopy, then the layered crown: deep green,
+      // mid green, and a sunlit top, with a few bright leaf dots.
+      ctx.fillStyle = '#2a5a26';
+      ctx.beginPath();
+      ctx.arc(x + wob, y - 20 * s, 27 * s, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = '#3f7a34';
       ctx.beginPath();
       ctx.arc(x + wob, y - 26 * s, 26 * s, 0, Math.PI * 2);
@@ -253,6 +268,11 @@ export function createRenderer(canvas) {
       ctx.fillStyle = '#5da244';
       ctx.beginPath();
       ctx.arc(x + 8 * s + wob, y - 42 * s, 12 * s, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#79c25f';
+      ctx.beginPath();
+      ctx.arc(x - 2 * s + wob, y - 46 * s, 5 * s, 0, Math.PI * 2);
+      ctx.arc(x + 14 * s + wob, y - 34 * s, 4 * s, 0, Math.PI * 2);
       ctx.fill();
       if (node.hp < node.maxHp) {
         ctx.strokeStyle = '#e8dcc0';
@@ -289,11 +309,23 @@ export function createRenderer(canvas) {
       ctx.beginPath();
       ctx.arc(x - 10 * s, y - 6 * s, 12 * s, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillStyle = '#4c8a3a';
+      ctx.beginPath();
+      ctx.arc(x + 9 * s, y - 8 * s, 9 * s, 0, Math.PI * 2);
+      ctx.fill();
+      // Berries, fat and visible: seven red dots with a pale shine.
       ctx.fillStyle = '#e14b5a';
-      for (let i = 0; i < 5; i += 1) {
-        const a = (i / 5) * Math.PI * 2 + node.wobble;
+      for (let i = 0; i < 7; i += 1) {
+        const a = (i / 7) * Math.PI * 2 + node.wobble;
         ctx.beginPath();
-        ctx.arc(x + Math.cos(a) * 11 * s, y + Math.sin(a) * 8 * s - 4, 4, 0, Math.PI * 2);
+        ctx.arc(x + Math.cos(a) * 12 * s, y + Math.sin(a) * 9 * s - 4, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      for (let i = 0; i < 7; i += 1) {
+        const a = (i / 7) * Math.PI * 2 + node.wobble;
+        ctx.beginPath();
+        ctx.arc(x + Math.cos(a) * 12 * s - 1.2, y + Math.sin(a) * 9 * s - 5.2, 1.3, 0, Math.PI * 2);
         ctx.fill();
       }
     } else if (node.kind === 'shard') {
@@ -344,20 +376,10 @@ export function createRenderer(canvas) {
       ctx.beginPath();
       ctx.arc(x, y, 16, 0, Math.PI * 2);
       ctx.fill();
-      const flick = Math.sin(state.time * 9 + s.x) * 0.5 + Math.sin(state.time * 15 + s.y) * 0.5;
-      const flame = 20 + flick * 4;
-      const grad = ctx.createRadialGradient(x, y - 8, 2, x, y - 8, flame + 22);
-      grad.addColorStop(0, 'rgba(255,220,130,0.95)');
-      grad.addColorStop(0.5, 'rgba(255,150,55,0.7)');
-      grad.addColorStop(1, 'rgba(255,90,30,0)');
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(x, y - 8, flame + 22, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ffd678';
-      ctx.beginPath();
-      ctx.ellipse(x, y - 10, 8, flame * 0.75, 0, 0, Math.PI * 2);
-      ctx.fill();
+      // Layered flame over glowing coals, smoke curling up.
+      drawFlame(ctx, x, y, 1.15, state.time, s.x);
+      drawCoals(ctx, x, y + 2, state.time, s.x);
+      drawSmoke(ctx, x, y - 10, 1, state.time, s.x);
       // Crossed logs.
       ctx.strokeStyle = '#6b4a2f';
       ctx.lineWidth = 5;
@@ -382,24 +404,10 @@ export function createRenderer(canvas) {
       ctx.beginPath();
       ctx.ellipse(x, y - 12, 26, 10, 0, 0, Math.PI * 2);
       ctx.fill();
-      const bflick = Math.sin(state.time * 9 + s.x) * 0.5 + Math.sin(state.time * 14 + s.y) * 0.5;
-      const bflame = 34 + bflick * 6;
-      const bgrad = ctx.createRadialGradient(x, y - 18, 3, x, y - 18, bflame + 34);
-      bgrad.addColorStop(0, 'rgba(255,226,140,0.95)');
-      bgrad.addColorStop(0.45, 'rgba(255,150,55,0.75)');
-      bgrad.addColorStop(1, 'rgba(255,90,30,0)');
-      ctx.fillStyle = bgrad;
-      ctx.beginPath();
-      ctx.arc(x, y - 18, bflame + 34, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ffd678';
-      ctx.beginPath();
-      ctx.ellipse(x, y - 22, 11, bflame * 0.8, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#fff3c4';
-      ctx.beginPath();
-      ctx.ellipse(x, y - 20, 5, bflame * 0.45, 0, 0, Math.PI * 2);
-      ctx.fill();
+      // A tall layered flame over coals, smoke curling up.
+      drawFlame(ctx, x, y - 6, 1.9, state.time, s.x);
+      drawCoals(ctx, x, y - 10, state.time, s.x);
+      drawSmoke(ctx, x, y - 26, 1.4, state.time, s.x);
       ctx.strokeStyle = '#3a2c1c';
       ctx.lineWidth = 4;
       ctx.beginPath();
@@ -491,6 +499,8 @@ export function createRenderer(canvas) {
     // burn ember-orange and throw a wider glow.
     const eyeGlow = 0.7 + Math.sin(state.time * 4 + wolf.phase) * 0.3;
     const eye = wolf.alpha ? '255,122,48' : '255,211,77';
+    // At night the eyes burn bigger and throw a wider glow.
+    const nightEyes = darkness(state.clock) > 0.3;
     const eyeR = wolf.alpha ? 10 : 8;
     ctx.fillStyle = `rgba(${eye},${eyeGlow * 0.25})`;
     ctx.beginPath();
@@ -501,6 +511,53 @@ export function createRenderer(canvas) {
     ctx.arc(hx + (dx / d) * 4 - 3.5 * scale, hy - 2, 3.4 * scale, 0, Math.PI * 2);
     ctx.arc(hx + (dx / d) * 4 + 3.5 * scale, hy - 2, 3.4 * scale, 0, Math.PI * 2);
     ctx.fill();
+    if (nightEyes) {
+      ctx.fillStyle = `rgba(${eye},${eyeGlow * 0.5})`;
+      ctx.beginPath();
+      ctx.arc(hx + (dx / d) * 4 - 3.5 * scale, hy - 2, 1.6 * scale, 0, Math.PI * 2);
+      ctx.arc(hx + (dx / d) * 4 + 3.5 * scale, hy - 2, 1.6 * scale, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Fur shading: a darker stripe down the back, a pale belly, and
+    // short leg hints under the body.
+    ctx.strokeStyle = flash ? '#5a3a3a' : wolf.alpha ? '#120d12' : '#23232e';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x - 14 * scale, y - 8 * scale);
+    ctx.quadraticCurveTo(x, y - 13 * scale, x + 14 * scale, y - 8 * scale);
+    ctx.stroke();
+    ctx.fillStyle = flash ? '#6b4a4a' : wolf.alpha ? '#3a2c30' : '#4e4e60';
+    ctx.beginPath();
+    ctx.ellipse(x, y + 8 * scale, 12 * scale, 4 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = flash ? '#5a3a3a' : wolf.alpha ? '#1c151c' : '#2b2b36';
+    ctx.lineWidth = 3;
+    for (const lx of [-12, -4, 5, 12]) {
+      ctx.beginPath();
+      ctx.moveTo(x + lx * scale, y + 9 * scale);
+      ctx.lineTo(x + lx * scale, y + 15 * scale);
+      ctx.stroke();
+    }
+    // The alpha's fur is tipped with ember: orange strokes along the
+    // back and ears, so the big one reads even in silhouette.
+    if (wolf.alpha) {
+      ctx.strokeStyle = 'rgba(255,122,48,0.85)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x - 12 * scale, y - 11 * scale);
+      ctx.lineTo(x - 8 * scale, y - 15 * scale);
+      ctx.moveTo(x - 2 * scale, y - 13 * scale);
+      ctx.lineTo(x + 2 * scale, y - 17 * scale);
+      ctx.moveTo(x + 9 * scale, y - 11 * scale);
+      ctx.lineTo(x + 13 * scale, y - 15 * scale);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(hx - 4 * scale, hy - 14 * scale);
+      ctx.lineTo(hx - 4 * scale, hy - 17 * scale);
+      ctx.moveTo(hx + 4 * scale, hy - 14 * scale);
+      ctx.lineTo(hx + 4 * scale, hy - 17 * scale);
+      ctx.stroke();
+    }
     if (wolf.state === 'lunge') {
       ctx.strokeStyle = 'rgba(255,255,255,0.5)';
       ctx.lineWidth = 2;
@@ -523,21 +580,66 @@ export function createRenderer(canvas) {
   function drawDeer(cam, state, deer) {
     const x = deer.x - cam.x;
     const y = deer.y - cam.y;
+    // A white tail that flicks as the deer grazes.
+    const tailFlick = Math.sin(state.time * 3 + deer.x * 0.01) * 0.35;
+    ctx.fillStyle = '#e8e4d8';
+    ctx.save();
+    ctx.translate(x - 15, y - 2);
+    ctx.rotate(-0.6 + tailFlick);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-8, -4);
+    ctx.lineTo(-8, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
     ctx.fillStyle = deer.flash > 0 ? '#d8c9a8' : '#a07a4e';
     ctx.beginPath();
     ctx.ellipse(x, y, 16, 10, 0, 0, Math.PI * 2);
     ctx.fill();
+    // A pale belly and a white rump patch.
+    ctx.fillStyle = deer.flash > 0 ? '#e8dcc0' : '#c9a06a';
+    ctx.beginPath();
+    ctx.ellipse(x - 2, y + 5, 10, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
     ctx.beginPath();
     ctx.arc(x + 14, y - 10, 7, 0, Math.PI * 2);
     ctx.fill();
+    // Ears.
+    ctx.fillStyle = deer.flash > 0 ? '#d8c9a8' : '#8a6a42';
+    ctx.beginPath();
+    ctx.ellipse(x + 9, y - 16, 4, 2.5, -0.5, 0, Math.PI * 2);
+    ctx.ellipse(x + 19, y - 16, 4, 2.5, 0.5, 0, Math.PI * 2);
+    ctx.fill();
+    // Branched antlers: a main beam with two tines on each side.
     ctx.strokeStyle = '#8a6a42';
     ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(x + 12, y - 16);
-    ctx.lineTo(x + 8, y - 24);
-    ctx.moveTo(x + 16, y - 16);
-    ctx.lineTo(x + 20, y - 24);
-    ctx.stroke();
+    for (const side of [1, -1]) {
+      const bx = x + 14 + side * 2;
+      const by = y - 16;
+      ctx.beginPath();
+      ctx.moveTo(bx, by);
+      ctx.quadraticCurveTo(bx + side * 2, by - 10, bx + side * 5, by - 16);
+      ctx.stroke();
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(bx + side * 2, by - 8);
+      ctx.lineTo(bx + side * 6, by - 12);
+      ctx.moveTo(bx + side * 4, by - 13);
+      ctx.lineTo(bx + side * 8, by - 18);
+      ctx.stroke();
+      ctx.lineWidth = 3;
+    }
+    // Legs, mid-step.
+    ctx.strokeStyle = '#8a6a42';
+    ctx.lineWidth = 2.5;
+    const stepSwing = Math.sin(state.time * 2 + deer.x * 0.02) * 3;
+    for (const lx of [-9, -3, 4, 10]) {
+      ctx.beginPath();
+      ctx.moveTo(x + lx, y + 6);
+      ctx.lineTo(x + lx + stepSwing * (lx % 2 === 0 ? 1 : -1) * 0.4, y + 13);
+      ctx.stroke();
+    }
     // A health bar over a deer that has taken a hit.
     if (deer.hp < deer.maxHp) {
       ctx.fillStyle = 'rgba(10,14,24,0.75)';
@@ -553,6 +655,9 @@ export function createRenderer(canvas) {
     const y = p.y - cam.y;
     const rolling = p.rollTime > 0;
     const bob = Math.sin(p.steps) * (rolling ? 0 : 1.5);
+    // Idle breathing: when the keeper stands still, the cloak rises
+    // and falls slowly; walking keeps the step bob instead.
+    const breathe = p.moving ? 0 : Math.sin(state.time * 2.2) * 1.1;
     ctx.save();
     ctx.translate(x, y + bob * 0.4);
     if (rolling) ctx.rotate(Math.PI * 2 * (1 - p.rollTime / 0.22));
@@ -572,13 +677,39 @@ export function createRenderer(canvas) {
       ctx.arc(0, 0, 36, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Cloak.
+    // Two-tone cloak: rust-red outside, a darker lining showing at
+    // the hem and the shoulders, breathing with the keeper.
+    const cloakH = 20 + breathe;
     ctx.fillStyle = p.hurtFlash > 0 ? '#e8e8e8' : '#c65b3c';
     ctx.beginPath();
-    ctx.moveTo(0, -20);
+    ctx.moveTo(0, -cloakH);
     ctx.quadraticCurveTo(13, -6, 11, 12);
     ctx.quadraticCurveTo(0, 16, -11, 12);
-    ctx.quadraticCurveTo(-13, -6, 0, -20);
+    ctx.quadraticCurveTo(-13, -6, 0, -cloakH);
+    ctx.fill();
+    ctx.fillStyle = p.hurtFlash > 0 ? '#e8e8e8' : '#8a3a26';
+    ctx.beginPath();
+    ctx.moveTo(-9, 8);
+    ctx.quadraticCurveTo(0, 13, 9, 8);
+    ctx.quadraticCurveTo(0, 16, -9, 8);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-8, -cloakH + 4);
+    ctx.quadraticCurveTo(0, -cloakH + 8, 8, -cloakH + 4);
+    ctx.quadraticCurveTo(0, -cloakH, -8, -cloakH + 4);
+    ctx.fill();
+    // A gold scarf at the neck, its end fluttering behind.
+    ctx.fillStyle = '#f2c14e';
+    ctx.beginPath();
+    ctx.ellipse(0, -13, 8, 3.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const flutter = Math.sin(state.time * 3.2) * 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-6, -12);
+    ctx.quadraticCurveTo(-12, -10 + flutter, -16, -6 + flutter);
+    ctx.lineTo(-13, -3 + flutter);
+    ctx.quadraticCurveTo(-9, -7, -4, -10);
+    ctx.closePath();
     ctx.fill();
     // Hood + face.
     ctx.fillStyle = p.hurtFlash > 0 ? '#e8e8e8' : '#a84a30';
@@ -588,6 +719,22 @@ export function createRenderer(canvas) {
     ctx.fillStyle = '#f2c89b';
     ctx.beginPath();
     ctx.arc(p.faceX * 3, -15 + p.faceY * 2, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    // A satchel on the right hip, opposite the lantern, with its
+    // strap across the chest.
+    ctx.strokeStyle = '#5c4426';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-8, -10);
+    ctx.lineTo(13, 4);
+    ctx.stroke();
+    ctx.fillStyle = '#8a6a42';
+    ctx.beginPath();
+    ctx.roundRect(12, 2, 9, 11, 2);
+    ctx.fill();
+    ctx.fillStyle = '#c9a06a';
+    ctx.beginPath();
+    ctx.roundRect(12, 2, 9, 4, 2);
     ctx.fill();
     // The tool in hand, swung toward the mouse.
     const aim = Math.atan2(state.mouseWorld.y - p.y, state.mouseWorld.x - p.x);
@@ -625,27 +772,40 @@ export function createRenderer(canvas) {
       ctx.closePath();
       ctx.fill();
     } else {
-      // Torch: a small flame in hand.
+      // Torch: a small flame in hand, two layers flickering with the
+      // wind — orange outside, white-hot at the core.
       ctx.strokeStyle = '#6b4a2f';
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.lineTo(14, 0);
       ctx.stroke();
-      const fl = 5 + Math.sin(state.time * 11) * 1.5;
+      const tf = flameFlicker(state.time, p.x);
+      const fl = 5.5 * tf;
+      const lean = Math.sin(state.time * 7) * 1.5;
+      ctx.fillStyle = 'rgba(255,140,50,0.55)';
+      ctx.beginPath();
+      ctx.arc(16 + lean, -1, fl * 1.5, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = '#ffb347';
       ctx.beginPath();
-      ctx.arc(16, 0, fl, 0, Math.PI * 2);
+      ctx.arc(16 + lean, -1, fl, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#ffe1a0';
       ctx.beginPath();
-      ctx.arc(16, 0, fl * 0.5, 0, Math.PI * 2);
+      ctx.arc(16 + lean, -1, fl * 0.5, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
     // The lantern hangs at the belt: a storm-glass lamp with a warm
-    // core, swinging gently as the keeper walks.
+    // core, swaying gently as the keeper walks.
     if (p.hasLantern) {
+      const swayX = Math.sin(p.steps * 1.2) * 2.5;
+      const swayRot = Math.sin(state.time * 1.6) * 0.08;
+      ctx.save();
+      ctx.translate(-16.5 + swayX, 2);
+      ctx.rotate(swayRot);
+      ctx.translate(16.5 - swayX, -2);
       ctx.fillStyle = '#3a2c18';
       ctx.beginPath();
       ctx.roundRect(-21, 2, 9, 12, 2);
@@ -659,6 +819,7 @@ export function createRenderer(canvas) {
       ctx.beginPath();
       ctx.arc(-16.5, 8, lfl * 0.5, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
     }
     ctx.restore();
   }
@@ -749,7 +910,7 @@ export function createRenderer(canvas) {
       holes.push({ x: state.player.x - cam.x, y: state.player.y - cam.y, r: RECIPES.lantern.light });
     }
     for (const hole of holes) {
-      const flick = 1 + Math.sin(state.time * 9 + hole.x) * 0.05;
+      const flick = flameFlicker(state.time, hole.x);
       const grad = lightCtx.createRadialGradient(hole.x, hole.y, 10, hole.x, hole.y, hole.r * flick);
       grad.addColorStop(0, 'rgba(0,0,0,0.96)');
       grad.addColorStop(0.6, 'rgba(0,0,0,0.55)');
@@ -779,6 +940,9 @@ export function createRenderer(canvas) {
   function drawWeather(cam, state) {
     const clock = state.clock;
     const phase = phaseOf(clock);
+    // The sky first: sun glare by day, moon + stars + shooting star
+    // at night, dusk/dawn tints as the light changes hands.
+    drawSky(ctx, state);
     // Drifting clouds soften the light.
     ctx.save();
     ctx.globalAlpha = phase === 'day' ? 0.16 : 0.08;
@@ -868,6 +1032,8 @@ export function createRenderer(canvas) {
     drawables.push({ y: state.player.y, draw: () => drawPlayer(cam, state) });
     drawables.sort((a, b) => a.y - b.y);
     for (const d of drawables) d.draw();
+    // Leaves falling from the trees drift down in front of the world.
+    drawLeaves(ctx, cam, state);
     drawParticles(cam, state);
     drawGhost(cam, state);
     drawLights(cam, state);

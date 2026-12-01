@@ -35,6 +35,9 @@ import { objectiveLine } from './objective.js';
 import { QUEST_REWARD_EMBER, createQuests, questLine, stepQuests } from './quests.js';
 import { craftLantern, lanternLight } from './lantern.js';
 import { stageShot } from './shots.js';
+import { decorCounts } from './decor.js';
+import { fireInfo } from './fire.js';
+import { skyInfo } from './sky.js';
 
 /** The longest frame the loop catches up on; a longer stall is dropped. */
 const MAX_FRAME = 0.25;
@@ -603,6 +606,19 @@ window.__emberkeep = {
   },
   lantern() {
     return state.player.hasLantern;
+  },
+  decor() {
+    return decorCounts(state);
+  },
+  sky() {
+    return skyInfo(state);
+  },
+  fire() {
+    return fireInfo(state.time, state.player.x);
+  },
+  player() {
+    // The keeper's look: two-tone cloak, gold scarf, satchel.
+    return { cloak: 'two-tone', scarf: true, satchel: true, moving: state.player.moving };
   },
 };
 

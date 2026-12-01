@@ -137,8 +137,10 @@ export function stageShot(name, state, step) {
     addBrazier(state, shrine.x + 150, shrine.y - 40);
     addTrap(state, shrine.x + 60, shrine.y + 150);
     // The alpha in view, already hurt so its health bar shows; two
-    // wolves off-screen so the red edge arrows point at them.
-    const alpha = addAlpha(state, shrine.x + 230, shrine.y + 40);
+    // wolves off-screen so the red edge arrows point at them. The
+    // alpha stands close to the brazier, so its ember-tipped fur
+    // catches the firelight.
+    const alpha = addAlpha(state, shrine.x + 200, shrine.y + 10);
     alpha.hp = 5;
     const hurt = addWolf(state, shrine.x + 130, shrine.y + 170);
     hurt.hp = 2;
@@ -169,6 +171,7 @@ export function stageShot(name, state, step) {
     Object.assign(state.inventory, { wood: 12, stone: 8, berries: 6, ember: 5, fiber: 4, meals: 0, bandages: 1, venison: 2, fish: 2, roast: 1 });
     addCampfire(state, shrine.x - 70, shrine.y + 40);
     addWall(state, shrine.x + 130, shrine.y + 120);
+    addWall(state, shrine.x + 60, shrine.y + 160);
     addTrap(state, shrine.x + 190, shrine.y + 60);
     addDeer(state, shrine.x - 260, shrine.y + 30);
     putPlayerNear(state, shrine.x + 30, shrine.y + 130);
@@ -208,6 +211,8 @@ export function stageShot(name, state, step) {
     const alpha = addAlpha(state, wolfX, wolfY);
     alpha.hp = 5;
     addWolf(state, shrine.x + 260, shrine.y + 200);
+    // A second wolf closes in from the right, under the lantern light.
+    addWolf(state, state.player.x + 150, state.player.y + 70);
     // The night's alpha is already in the scene, so the game must not
     // send a second one while the frame settles.
     state.pack.alphaSpawnedNight = 3;
@@ -244,6 +249,8 @@ export function stageShot(name, state, step) {
   addWall(state, pond.x + 330, pond.y + 30);
   addTrap(state, pond.x + 380, pond.y - 90);
   addDeer(state, pond.x + 340, pond.y - 150);
+  // A second deer drinks at the pond's far edge, under the reeds.
+  addDeer(state, pond.x + 420, pond.y + 80);
   const tree = nearestNodeOf(state, 'tree', pond.x + 240, pond.y - 60);
   if (tree) {
     tree.hp = 2;
@@ -269,6 +276,8 @@ export function stageShot(name, state, step) {
   state.fishing.castX = pond.x + 40;
   state.fishing.castY = pond.y - 10;
   state.fishing.jumps.push({ x: pond.x - 60, y: pond.y + 20, t: 0.35, maxT: 0.7 });
+  // A second fish leaps further out, so the pond reads alive.
+  state.fishing.jumps.push({ x: pond.x + 90, y: pond.y + 40, t: 0.2, maxT: 0.7 });
   // The swing, the chips and the pickup label are set after the settle,
   // so the frame catches the chop mid-swing.
   state.player.swingTime = 0.2;

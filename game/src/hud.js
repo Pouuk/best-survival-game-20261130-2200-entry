@@ -193,7 +193,13 @@ function drawGrilledIcon(ctx, x, y) {
   ctx.fill();
 }
 
-function bar(ctx, x, y, w, h, value, max, fill, label) {
+function bar(ctx, x, y, w, h, value, max, fill, label, icon) {
+  // A soft shadow grounds the panel, so it reads as a framed card
+  // over the world instead of a flat box.
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath();
+  ctx.roundRect(x + 1, y + 2, w + 4, h + 4, 6);
+  ctx.fill();
   ctx.fillStyle = 'rgba(10,14,24,0.72)';
   ctx.beginPath();
   ctx.roundRect(x - 2, y - 2, w + 4, h + 4, 6);
@@ -206,11 +212,27 @@ function bar(ctx, x, y, w, h, value, max, fill, label) {
   ctx.beginPath();
   ctx.roundRect(x, y, Math.max(0, (w * value) / max), h, 4);
   ctx.fill();
+  if (icon === 'heart') {
+    ctx.fillStyle = '#ffd9de';
+    ctx.beginPath();
+    ctx.moveTo(x + 13, y + h / 2 + 5);
+    ctx.bezierCurveTo(x + 5, y + h / 2 - 3, x + 8, y + h / 2 - 9, x + 13, y + h / 2 - 4);
+    ctx.bezierCurveTo(x + 18, y + h / 2 - 9, x + 21, y + h / 2 - 3, x + 13, y + h / 2 + 5);
+    ctx.fill();
+  } else if (icon === 'berry') {
+    ctx.fillStyle = '#e14b5a';
+    ctx.beginPath();
+    ctx.arc(x + 11, y + h / 2 + 2, 4.5, 0, Math.PI * 2);
+    ctx.arc(x + 17, y + h / 2 + 2, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#3f8a34';
+    ctx.fillRect(x + 12, y + h / 2 - 7, 2, 5);
+  }
   ctx.fillStyle = '#fff';
   ctx.font = 'bold 16px system-ui, sans-serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(label, x + 8, y + h / 2 + 0.5);
+  ctx.fillText(label, x + (icon ? 26 : 8), y + h / 2 + 0.5);
 }
 
 export function createHud(canvas) {
@@ -219,6 +241,10 @@ export function createHud(canvas) {
   function drawClock(state, x, y) {
     const r = 30;
     const phase = phaseOf(state.clock);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath();
+    ctx.arc(x + 3, y + 4, r + 4, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = 'rgba(10,14,24,0.72)';
     ctx.beginPath();
     ctx.arc(x, y, r + 4, 0, Math.PI * 2);
@@ -274,6 +300,10 @@ export function createHud(canvas) {
     const y = 720 - 78;
     ctx.font = 'bold 14px system-ui, sans-serif';
     for (const slot of slots) {
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.beginPath();
+      ctx.roundRect(x + 2, y + 3, w, 66, 8);
+      ctx.fill();
       ctx.fillStyle = 'rgba(10,14,24,0.72)';
       ctx.beginPath();
       ctx.roundRect(x, y, w, 66, 8);
@@ -324,6 +354,10 @@ export function createHud(canvas) {
       { key: 'grilled', hotkey: 'M', cost: '1 fish · near fire', desc: '+50 hunger' },
       { key: 'bandage', hotkey: 'B', cost: '2 fiber', desc: 'heals 25 HP' },
     ];
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath();
+    ctx.roundRect(x + 3, y + 4, 222, 30 + rows.length * 46, 10);
+    ctx.fill();
     ctx.fillStyle = 'rgba(10,14,24,0.78)';
     ctx.beginPath();
     ctx.roundRect(x, y, 222, 30 + rows.length * 46, 10);
@@ -365,8 +399,8 @@ export function createHud(canvas) {
 
   function drawTopBar(state) {
     const p = state.player;
-    bar(ctx, 16, 16, 300, 26, p.health, 100, p.health < 30 ? '#e14b5a' : '#5ec96a', `HP ${Math.ceil(p.health)}`);
-    bar(ctx, 16, 48, 300, 26, p.hunger, 100, p.hunger < 30 ? '#e0a03c' : '#e0b13c', `HUNGER ${Math.ceil(p.hunger)}`);
+    bar(ctx, 16, 16, 300, 26, p.health, 100, p.health < 30 ? '#e14b5a' : '#5ec96a', `HP ${Math.ceil(p.health)}`, 'heart');
+    bar(ctx, 16, 48, 300, 26, p.hunger, 100, p.hunger < 30 ? '#e0a03c' : '#e0b13c', `HUNGER ${Math.ceil(p.hunger)}`, 'berry');
     drawClock(state, 640, 46);
     ctx.textAlign = 'right';
     ctx.fillStyle = '#fff';
@@ -383,6 +417,10 @@ export function createHud(canvas) {
     const objective = objectiveLine(state);
     ctx.font = 'bold 18px system-ui, sans-serif';
     const ow = ctx.measureText(objective).width + 32;
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath();
+    ctx.roundRect((1280 - ow) / 2 + 3, 120, ow, 34, 8);
+    ctx.fill();
     ctx.fillStyle = 'rgba(10,14,24,0.78)';
     ctx.beginPath();
     ctx.roundRect((1280 - ow) / 2, 116, ow, 34, 8);
@@ -393,6 +431,10 @@ export function createHud(canvas) {
     const quest = questLine(state);
     ctx.font = 'bold 15px system-ui, sans-serif';
     const qw = ctx.measureText(quest).width + 32;
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath();
+    ctx.roundRect((1280 - qw) / 2 + 3, 160, qw, 30, 8);
+    ctx.fill();
     ctx.fillStyle = 'rgba(10,14,24,0.78)';
     ctx.beginPath();
     ctx.roundRect((1280 - qw) / 2, 156, qw, 30, 8);

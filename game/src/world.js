@@ -2,6 +2,7 @@
 // flax grow, the pond, and the ember-shrine at the centre that the player
 // keeps. Generation is seeded, so seed 1 is always the same valley.
 import { NODE_COUNTS, WORLD_HEIGHT, WORLD_WIDTH } from './config.js';
+import { generateDecor } from './decor.js';
 
 export const KIND_TREE = 'tree';
 export const KIND_ROCK = 'rock';
@@ -69,7 +70,12 @@ export function generateWorld(rng) {
   for (let i = 0; i < 9; i += 1) {
     clouds.push({ x: rng.range(0, WORLD_WIDTH), y: rng.range(0, WORLD_HEIGHT), s: rng.range(90, 210), speed: rng.range(4, 11) });
   }
-  return { nodes, pond, fireflies, clouds, shrine: { x: SHRINE_X, y: SHRINE_Y } };
+  // The small things — logs, paths, pebbles, puddles, reeds, lilies —
+  // are generated last, so the nodes, fireflies and clouds above keep
+  // the exact layout earlier versions had.
+  const world = { nodes, pond, fireflies, clouds, shrine: { x: SHRINE_X, y: SHRINE_Y } };
+  world.decor = generateDecor(rng, world);
+  return world;
 }
 
 export function nodeAt(nodes, x, y, radius) {
